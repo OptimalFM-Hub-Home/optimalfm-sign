@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>OptimalFM Hub</title>
+<!-- Home-screen and desktop icon: the Hub itself (a Google Apps Script page) can't set one, so this page does -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="OptimalFM Hub">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#313F7A">
+<style>
+  :root{--navy:#313F7A;--teal:#55A997;--muted:#6c7684;--line:#e3e7ee;--bg:#f5f7f9}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:#1f2633;line-height:1.45}
+  .wrap{max-width:460px;margin:0 auto;padding:36px 18px 40px;text-align:center}
+  .mark{width:96px;height:96px;border-radius:22px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+  h1{font-size:22px;color:var(--navy);margin:16px 0 4px}
+  .sub{color:var(--muted);margin:0 0 22px}
+  .btn{display:block;width:100%;background:var(--navy);color:#fff;text-decoration:none;font-weight:600;font-size:16px;border-radius:12px;padding:14px 16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;text-align:left;margin-top:22px}
+  .card h2{font-size:15px;color:var(--navy);margin:0 0 8px}
+  .card ol{margin:0;padding-left:20px;font-size:14px}
+  .card li{margin:3px 0}
+  .card .os{display:none}
+  .card .os.on{display:block}
+  .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:4px 11px;font:inherit;font-size:13px;color:var(--navy);cursor:pointer}
+  .tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .note{font-size:12px;color:var(--muted);margin-top:14px}
+  .going{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <img class="mark" src="icon-192.png" alt="OptimalFM">
+  <h1>OptimalFM Hub</h1>
+  <p class="sub" id="sub">Add the Hub to your home screen or desktop.</p>
+  <a class="btn" id="open" href="#">Open the Hub</a>
+
+  <div class="card" id="how">
+    <h2>Put the Hub icon on your screen</h2>
+    <div class="tabs" id="tabs">
+      <button data-os="ios">iPhone / iPad</button><button data-os="android">Android</button><button data-os="pc">PC / laptop</button>
+    </div>
+    <ol class="os" data-os="ios">
+      <li>Open this page in <b>Safari</b>.</li>
+      <li>Tap the <b>Share</b> button (the square with an arrow).</li>
+      <li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+    </ol>
+    <ol class="os" data-os="android">
+      <li>Open this page in <b>Chrome</b>.</li>
+      <li>Tap the <b>⋮</b> menu, then <b>Add to Home screen</b> (or <b>Install app</b>).</li>
+      <li>Tap <b>Install</b> or <b>Add</b>.</li>
+    </ol>
+    <ol class="os" data-os="pc">
+      <li><b>Chrome:</b> click the install icon at the right of the address bar, or <b>⋮</b> › <b>Cast, save and share</b> › <b>Install page as app</b>.</li>
+      <li><b>Edge:</b> <b>…</b> › <b>Apps</b> › <b>Install this site as an app</b>.</li>
+      <li>Tick <b>Create desktop shortcut</b> if it's offered, or right-click the new app in the Start menu and pin it to the taskbar.</li>
+    </ol>
+    <p class="note">The icon opens the Hub straight away. You stay signed in on that device until you press <b>Sign out</b>.</p>
+  </div>
+</div>
+<script>
+(function () {
+  /* ===== The Hub this page opens (the Hub deployment's /exec link) ===== */
+  var HUB = 'https://script.google.com/macros/s/AKfycbxFA8LhbDiCrSRE3vvxP7eTA8V_O0PgzNqBo0SgOga9Booj3XFpSJWZsEFBI8Ak6rY5Lg/exec';
+  /* ===================================================================== */
+
+  document.getElementById('open').href = HUB;
+
+  // Opened from the home-screen / desktop icon: go straight to the Hub.
+  var fromIcon = /[?&]app=1\b/.test(location.search) ||
+    window.navigator.standalone === true ||
+    (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: minimal-ui)').matches));
+  if (fromIcon) {
+    document.getElementById('sub').innerHTML = '<span class="going">Opening the Hub…</span>';
+    document.getElementById('how').style.display = 'none';
+    location.replace(HUB);
+    return;
+  }
+
+  // Otherwise: show the steps for this kind of device
+  var ua = navigator.userAgent || '';
+  var os = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document) ? 'ios' : /Android/.test(ua) ? 'android' : 'pc';
+  function show(o) {
+    Array.prototype.forEach.call(document.querySelectorAll('.os'), function (x) { x.classList.toggle('on', x.getAttribute('data-os') === o); });
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-os') === o); });
+  }
+  document.getElementById('tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) show(b.getAttribute('data-os')); };
+  show(os);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+})();
+</script>
+</body>
+</html>
