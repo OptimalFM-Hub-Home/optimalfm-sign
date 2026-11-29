@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-11-29T13:00:09.530Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-11-29T13:09:37.421Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -2596,7 +2596,8 @@ function emailEdit(i){
   var types = E.data.types.concat(['']);
   var chk = function(id, on, label){ return '<label><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '>' + esc(label) + '</label>'; };
   openStaffDrawer(staffHead(isNew ? 'Add a category' : c.name, c.rest ? 'Everything that doesn\'t match a category above' : 'What goes in it, and where it goes') +
-    '<div class="db"><div class="field"><label>Name (also the Gmail label: ' + esc(E.data.labelPrefix) + '<i>name</i>)</label><input type="text" id="ename" maxlength="30" value="' + esc(c.name) + '"></div>' +
+    '<div class="db"><div class="field"><label>Name</label><input type="text" id="ename" maxlength="40" placeholder="e.g. Indeed" value="' + esc(c.name) + '">' +
+      '<p class="small muted" style="margin:4px 0 0">Just the name, e.g. <b>Indeed</b>. In Gmail it shows as <b>' + esc(E.data.labelPrefix) + '</b><i>name</i>.</p></div>' +
     (c.rest ? '' :
       '<div class="field"><label>People in the Client directory of type</label><div class="echk">' +
         types.map(function(t, k){ return chk('et' + k, c.types.indexOf(t) > -1, t || 'No type yet'); }).join('') + '</div></div>' +
@@ -2610,7 +2611,7 @@ function emailEdit(i){
     '<button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="esave">Save</button></div>');
   $('esave').onclick = function(){
     var lines = function(id){ return ($(id) ? $(id).value : '').split('\n').map(function(s){ return s.trim(); }).filter(Boolean); };
-    var upd = Object.assign({}, c, { name: $('ename').value.trim(), keep: $('ekeep').checked, button: $('ebtn').checked });
+    var upd = Object.assign({}, c, { name: $('ename').value.trim().replace(/^optimal\s*fm\s*\/\s*/i, ''), keep: $('ekeep').checked, button: $('ebtn').checked });
     if (!c.rest) {
       upd.types = types.filter(function(t, k){ return $('et' + k).checked; });
       upd.colleagues = $('ecol').checked; upd.senders = lines('esend'); upd.subjects = lines('esubj');
