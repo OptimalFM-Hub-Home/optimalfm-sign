@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-11-29T15:48:59.723Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-11-29T16:37:15.654Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -2676,6 +2676,7 @@ ICONS.jobs = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 
 VIEWS.plannerInit = { init: function(){
   NAV.planner = [{ v:'jobs', label:'Jobs', icon:ICONS.jobs, blurb:'Jobs, crews and the Division Planner' }];
+  if (VIEWS.equipment) NAV.planner.push({ v:'equipment', label:'Equipment', icon:ICONS.kit || ICONS.jobs, blurb:'Where every item is, and what needs attention' });
 }};
 
 function jobsLoad(){
@@ -2730,7 +2731,7 @@ VIEWS.jobs = {
 
 /* ---------- one job ---------- */
 VIEWS.job = {
-  enter: function(o){ if (o && o.id) J.open = o.id; if (!J.data) jobsLoad(); },
+  enter: function(o){ if (o && o.id) J.open = o.id; if (!J.data) jobsLoad(); if (typeof eqJobLoad === 'function') eqJobLoad(J.open); },
   render: function(){
     var back = '<a class="link sback" href="#" onclick="go(\'jobs\');return false">&larr; Jobs</a>';
     if (J.error) return back + '<div class="warn">' + esc(J.error) + '</div>';
@@ -2762,7 +2763,7 @@ VIEWS.job = {
       (x.admin ? '<button class="btn teal xs" onclick="go(\'jobpickup\',{id:\'' + esc(j.id) + '\'})">Pickups &amp; messages</button>' +
         '<button class="btn xs" onclick="jobEdit(\'' + esc(j.id) + '\')">Edit</button><button class="btn danger xs" onclick="jobDel()">Delete</button>' : '') + '</div></div>' +
       '<div class="warn hide" id="jsheet" style="margin-top:12px"></div></div>' +
-      '<div class="grid two">' + details + '<div></div></div>' + crew;
+      '<div class="grid two">' + details + '<div></div></div>' + crew + (typeof eqJobCard === 'function' ? eqJobCard(j) : '');
   }
 };
 
@@ -2950,6 +2951,7 @@ function jpDriverText(){
     if (p.address) lines.push('   ' + p.address, '   ' + jpMap(p.address));
     else lines.push('   (no address on file)');
   });
+  if (x.kit && x.kit.length) { lines.push('', 'Kit to take:'); x.kit.forEach(function(k){ lines.push('- ' + k); }); }
   var route = JP.stops.map(function(s){ return jpPerson(s.staffId).address; }).filter(Boolean);
   if (route.length && site) route.push(site);
   if (drv && drv.address && route.length) route.unshift(drv.address);
@@ -3066,6 +3068,184 @@ function jpSave(){
   var b = $('jpsave'); if (b) { b.disabled = true; b.textContent = 'Saving…'; }
   call('jobPickupSave', [J.open, JP.date, { driverId:JP.driverId, stops:JP.stops }], function(x){ jpSet(x); render(); toast('Pickups saved'); },
     function(){ render(); });
+}
+</script>
+
+<style>
+  .eqst{display:inline-block;border-radius:10px;padding:2px 9px;font-size:12px;font-weight:600}
+  .eq-yard{background:var(--teal-soft);color:var(--teal-dark)}
+  .eq-site{background:var(--navy-soft);color:var(--navy)}
+  .eq-booked{background:#fff4dc;color:#8a5a00}
+  .eq-gone{background:#f9e5e5;color:#a12a2a}
+  .eqtab{width:100%;border-collapse:collapse;font-size:14px}
+  .eqtab th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;padding:8px 8px;border-bottom:1px solid var(--line)}
+  .eqtab td{padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  .eqtab tr:last-child td{border-bottom:0}
+  .eqpick{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+  .eqpick label{display:flex;gap:8px;align-items:center;padding:8px 11px;border-bottom:1px solid var(--line);font-size:14px;font-weight:400;color:var(--text);cursor:pointer}
+  .eqpick label:last-child{border-bottom:0}
+  .eqpick input[type=number]{width:70px;margin-left:auto}
+  @media (max-width:860px){ .eqtab .hm{display:none} }
+</style>
+
+<script>
+/* ================= EQUIPMENT (Division Planner, Phase 3) ================= */
+var EQ = { data:null, error:'', q:'', type:'', status:'', job:{}, jobErr:{} };
+ICONS.kit = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>';
+
+function eqStClass(s){ return s === 'In yard' ? 'eq-yard' : s === 'On site' ? 'eq-site' : s === 'Booked' ? 'eq-booked' : 'eq-gone'; }
+function eqLoad(){
+  call('eqData', [], function(x){ EQ.data = x; EQ.error = ''; if (S.view === 'equipment') render(); },
+    function(e){ EQ.error = e.message || String(e); if (S.view === 'equipment') render(); });
+}
+
+/* ---------- Equipment page ---------- */
+VIEWS.equipment = {
+  enter: function(){ eqLoad(); },
+  render: function(){
+    var head = '<h1>Equipment</h1><p class="sub">Where every item is, from the Equipment Register and the kit put on jobs.</p>';
+    if (EQ.error) return head + '<div class="warn">' + esc(EQ.error) + '</div>';
+    var x = EQ.data;
+    if (!x) return head + '<div class="card empty">Loading…</div>';
+    var reg = x.registerUrl ? '<a class="btn ghost" href="' + esc(x.registerUrl) + '" target="_blank" rel="noopener">Open the Equipment Register</a>' : '';
+    if (!x.ok) return head + '<div class="warn">' + esc(x.error) + '</div>';
+    if (!x.items.length && !x.stock.length) return head + '<div class="card"><p style="margin-top:0">The Equipment Register is empty so far.</p><p class="small muted">Fill in the <b>Equipment</b> tab (one row per item, each with its own Asset No) and the <b>Stock</b> tab (counted items) at the yard. The Hub picks them up straight away.</p>' + reg + '</div>';
+    var att = x.attention.length ? '<div class="card" style="margin-bottom:16px"><h3>Needs attention (' + x.attention.length + ')</h3>' +
+      x.attention.map(function(a){ return '<div class="aflag" style="display:flex;gap:8px;padding:5px 0;font-size:14px"><span class="badge ' + (a.level === 'action' ? 'cb-exp' : 'cb-due') + '">' + (a.level === 'action' ? 'Now' : 'Soon') + '</span><span><b>' + esc(a.label) + '</b>: ' + esc(a.text) + '</span></div>'; }).join('') + '</div>' : '';
+    var types = [], q = EQ.q.toLowerCase();
+    x.items.forEach(function(i){ if (i.type && types.indexOf(i.type) < 0) types.push(i.type); });
+    types.sort();
+    var list = x.items.filter(function(i){
+      if (EQ.type && i.type !== EQ.type) return false;
+      if (EQ.status && i.status !== EQ.status) return false;
+      return !q || (i.asset + ' ' + i.label + ' ' + i.model + ' ' + i.serial + ' ' + i.where + ' ' + i.hireCo).toLowerCase().indexOf(q) > -1;
+    });
+    var opt = function(v, l, cur){ return '<option value="' + esc(v) + '"' + (cur === v ? ' selected' : '') + '>' + esc(l) + '</option>'; };
+    var items = '<div class="card" style="margin-bottom:16px"><h3>Equipment (' + x.items.length + ')</h3>' +
+      '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="eqq" placeholder="Search asset no, item, job…" value="' + esc(EQ.q) + '"></div>' +
+      '<select id="eqtype">' + opt('', 'All types', EQ.type) + types.map(function(t){ return opt(t, t, EQ.type); }).join('') + '</select>' +
+      '<select id="eqst">' + opt('', 'Any status', EQ.status) + ['In yard', 'On site', 'Booked', 'Lost', 'Out of use'].map(function(s){ return opt(s, s, EQ.status); }).join('') + '</select>' +
+      '<span class="count">' + list.length + '</span></div>' +
+      (list.length ? '<table class="eqtab"><thead><tr><th>Asset</th><th>Item</th><th>Status</th><th class="hm">PAT / inspection</th><th class="hm">Condition</th></tr></thead><tbody>' +
+        list.map(function(i){
+          var pat = i.pat ? (i.pat < x.today ? '<span class="badge cb-exp">' + esc(staffDay(i.pat)) + '</span>' : esc(staffDay(i.pat))) : '<span class="muted">–</span>';
+          return '<tr><td><b>' + esc(i.asset) + '</b></td><td>' + esc(i.desc || i.type) + '<div class="small muted">' + esc([i.type !== i.desc ? i.type : '', i.model, i.hired ? 'Hired' + (i.hireCo ? ' from ' + i.hireCo : '') : ''].filter(Boolean).join(' · ')) + '</div></td>' +
+            '<td><span class="eqst ' + eqStClass(i.status) + '">' + esc(i.status) + '</span>' + (i.where ? '<div class="small muted">' + esc(i.where) + '</div>' : '') + '</td>' +
+            '<td class="hm">' + pat + '</td><td class="hm">' + esc(i.condition) + '</td></tr>';
+        }).join('') + '</tbody></table>' : '<div class="muted small">Nothing matches.</div>') + '</div>';
+    var stock = x.stock.length ? '<div class="card"><h3>Stock (' + x.stock.length + ')</h3><table class="eqtab"><thead><tr><th>Item</th><th class="hm">Type</th><th>In the register</th><th>Out on jobs today</th><th>In the yard</th></tr></thead><tbody>' +
+      x.stock.map(function(s){ return '<tr><td>' + esc(s.item) + (s.unit ? ' <span class="muted small">(' + esc(s.unit) + ')</span>' : '') + '</td><td class="hm">' + esc(s.type) + '</td><td>' + s.qty + '</td><td>' + s.outToday + '</td><td><b' + (s.inYard < 0 ? ' style="color:#a12a2a"' : '') + '>' + s.inYard + '</b></td></tr>'; }).join('') +
+      '</tbody></table></div>' : '';
+    return head + '<div class="btns" style="margin-bottom:14px">' + reg + '</div>' + att + items + stock;
+  },
+  bind: function(){
+    if (!$('eqq')) return;
+    $('eqq').addEventListener('input', function(e){ EQ.q = e.target.value; var p = e.target.selectionStart; render(); var i = $('eqq'); i.focus(); i.setSelectionRange(p, p); });
+    $('eqtype').onchange = function(e){ EQ.type = e.target.value; render(); };
+    $('eqst').onchange = function(e){ EQ.status = e.target.value; render(); };
+  }
+};
+
+/* ---------- Equipment on a job ---------- */
+function eqJobLoad(id){
+  if (!id) return;
+  call('eqJob', [id], function(x){ EQ.job[id] = x; EQ.jobErr[id] = ''; if (S.view === 'job' && J.open === id) render(); },
+    function(e){ EQ.jobErr[id] = e.message || String(e); if (S.view === 'job' && J.open === id) render(); });
+}
+function eqJobCard(j){
+  var x = EQ.job[j.id], err = EQ.jobErr[j.id];
+  var head = '<div class="card" style="margin-top:16px"><h3 style="display:flex;align-items:center;gap:10px">Equipment<span style="flex:1"></span>' +
+    (x && x.admin && x.ok ? '<button class="btn teal xs" onclick="eqAdd()">+ Add equipment</button>' : '') + '</h3>';
+  if (err) return head + '<div class="warn">' + esc(err) + '</div></div>';
+  if (!x) return head + '<div class="muted small">Loading…</div></div>';
+  if (!x.ok) return head + '<div class="muted small">' + esc(x.error) + '</div></div>';
+  return head + (x.kit.length ? '<table class="eqtab"><thead><tr><th>Item</th><th>Dates</th>' + (x.admin ? '<th></th>' : '') + '</tr></thead><tbody>' +
+    x.kit.map(function(k, i){
+      return '<tr><td>' + esc(k.label) + (k.kind === 'stock' ? ' <b>×' + k.qty + '</b>' : '') + (k.missing ? ' <span class="badge cb-exp">not in the register</span>' : '') + '</td><td>' + esc(jobRange(k.from, k.to)) + '</td>' +
+        (x.admin ? '<td style="text-align:right"><button class="btn ghost xs" onclick="eqEdit(' + i + ')">Change</button></td>' : '') + '</tr>';
+    }).join('') + '</tbody></table>' : '<div class="muted small">No equipment on this job yet.</div>') +
+    '<p class="small muted" style="margin:10px 0 0">The kit for each day is added to the driver\'s pickup list.</p></div>';
+}
+function eqKitList(x){ return x.kit.map(function(k){ return { kind:k.kind, ref:k.ref, qty:k.qty, from:k.from, to:k.to }; }); }
+function eqSaveKit(list, done, btn){
+  var id = J.open;
+  call('eqJobSave', [id, list], function(x){ EQ.job[id] = x; EQ.data = null; if (done) done(); render(); toast('Equipment saved'); },
+    function(e){ if (btn) staffBusy(btn); var er = $('serr'); if (er) { er.textContent = e.message; er.classList.remove('hide'); } });
+}
+function eqAdd(){
+  var j = jobFind(J.open), x = EQ.job[J.open]; if (!j || !x) return;
+  var pick = {}, qty = {}, seq = 0, q = '';
+  var free = function(i){ var b = i.bookings.filter(function(a){ return a.jobId !== j.id && a.from <= j.to && a.to >= j.from; })[0]; return b ? 'on ' + b.jobName + ' ' + jobRange(b.from, b.to) : ''; };
+  openStaffDrawer(staffHead('Add equipment', j.name + ' · ' + jobRange(j.from, j.to)) +
+    '<div class="db"><div class="field"><input type="text" id="eqaq" placeholder="Search asset no, item, type…"></div>' +
+    '<div class="eqpick" id="eqal"></div>' +
+    '<div class="sgrid" style="margin-top:12px"><div class="field"><label>From</label><input type="date" id="eqf" min="' + j.from + '" max="' + j.to + '" value="' + j.from + '"></div>' +
+    '<div class="field"><label>To</label><input type="date" id="eqt" min="' + j.from + '" max="' + j.to + '" value="' + j.to + '"></div></div>' +
+    '<div id="eqw"></div><div class="error hide" id="serr"></div></div>' +
+    '<div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="eqgo" disabled>Add</button></div>');
+  var chosen = function(){
+    var out = [];
+    Object.keys(pick).forEach(function(k){ if (pick[k]) { var p = k.split('|'); out.push({ kind:p[0], ref:p.slice(1).join('|'), qty: p[0] === 'stock' ? (qty[k] || 1) : 1 }); } });
+    return out;
+  };
+  var draw = function(){
+    var rows = x.items.filter(function(i){ return !q || (i.asset + ' ' + i.label + ' ' + i.type).toLowerCase().indexOf(q) > -1; }).map(function(i){
+      var k = 'item|' + i.asset, busy = free(i);
+      return '<label><input type="checkbox" data-k="' + esc(k) + '"' + (pick[k] ? ' checked' : '') + '><span>' + esc(i.label) +
+        (busy || i.condition !== 'OK' ? ' <span class="small" style="color:#8a5a00">' + esc([busy, i.condition !== 'OK' ? i.condition : ''].filter(Boolean).join(' · ')) + '</span>' : '') + '</span></label>';
+    }).concat(x.stock.filter(function(s){ return !q || (s.item + ' ' + s.type).toLowerCase().indexOf(q) > -1; }).map(function(s){
+      var k = 'stock|' + s.item;
+      return '<label><input type="checkbox" data-k="' + esc(k) + '"' + (pick[k] ? ' checked' : '') + '><span>' + esc(s.item) + ' <span class="small muted">stock · ' + s.inYard + ' in the yard today</span></span>' +
+        '<input type="number" min="1" data-q="' + esc(k) + '" value="' + (qty[k] || 1) + '"></label>';
+    }));
+    $('eqal').innerHTML = rows.join('') || '<div class="muted small" style="padding:10px">Nothing matches.</div>';
+    var n = chosen().length; $('eqgo').disabled = !n; $('eqgo').textContent = n ? 'Add ' + n + (n === 1 ? ' item' : ' items') : 'Add';
+  };
+  var check = function(){
+    var mine = ++seq, kit = chosen();
+    $('eqw').innerHTML = '';
+    if (!kit.length) return;
+    call('eqCheck', [j.id, kit, $('eqf').value, $('eqt').value], function(r){
+      if (mine !== seq || !r.warnings || !r.warnings.length) return;
+      $('eqw').innerHTML = '<div class="jwarn"><b>Check before adding:</b><br>' + r.warnings.map(esc).join('<br>') + '</div>';
+      $('eqgo').textContent = 'Add anyway (' + kit.length + ')';
+    });
+  };
+  $('eqaq').addEventListener('input', function(e){ q = e.target.value.toLowerCase(); draw(); });
+  $('eqal').addEventListener('change', function(e){
+    var k = e.target.getAttribute('data-k'), kq = e.target.getAttribute('data-q');
+    if (k) pick[k] = e.target.checked;
+    if (kq) { qty[kq] = Math.max(1, Math.floor(Number(e.target.value) || 1)); pick[kq] = true; }
+    draw(); check();
+  });
+  $('eqf').onchange = check; $('eqt').onchange = check;
+  draw();
+  $('eqgo').onclick = function(){
+    var list = eqKitList(x), f = $('eqf').value, t = $('eqt').value;
+    chosen().forEach(function(c){ list.push({ kind:c.kind, ref:c.ref, qty:c.qty, from:f, to:t }); });
+    staffBusy('eqgo', 'Adding…');
+    eqSaveKit(list, closeStaffDrawer, 'eqgo');
+  };
+}
+function eqEdit(i){
+  var j = jobFind(J.open), x = EQ.job[J.open]; if (!j || !x || !x.kit[i]) return;
+  var k = x.kit[i];
+  openStaffDrawer(staffHead(k.label, j.name) +
+    '<div class="db">' + (k.kind === 'stock' ? '<div class="field"><label>Quantity</label><input type="number" min="1" id="eqn" value="' + k.qty + '"></div>' : '') +
+    '<div class="sgrid"><div class="field"><label>From</label><input type="date" id="eqf" min="' + j.from + '" max="' + j.to + '" value="' + k.from + '"></div>' +
+    '<div class="field"><label>To</label><input type="date" id="eqt" min="' + j.from + '" max="' + j.to + '" value="' + k.to + '"></div></div>' +
+    '<div class="error hide" id="serr"></div></div>' +
+    '<div class="df"><button class="btn danger" id="eqdel" style="margin-right:auto">Take off the job</button><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="eqsave">Save</button></div>');
+  $('eqsave').onclick = function(){
+    var list = eqKitList(x);
+    list[i] = { kind:k.kind, ref:k.ref, qty: $('eqn') ? Math.max(1, Math.floor(Number($('eqn').value) || 1)) : 1, from:$('eqf').value, to:$('eqt').value };
+    staffBusy('eqsave', 'Saving…'); eqSaveKit(list, closeStaffDrawer, 'eqsave');
+  };
+  $('eqdel').onclick = function(){
+    if (!confirm('Take ' + k.label + ' off this job?')) return;
+    var list = eqKitList(x); list.splice(i, 1);
+    staffBusy('eqdel', 'Removing…'); eqSaveKit(list, closeStaffDrawer, 'eqdel');
+  };
 }
 </script>
 
