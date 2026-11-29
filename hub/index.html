@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-11-29T15:01:04.336Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2026-11-29T15:54:51.534Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -1592,7 +1592,8 @@ VIEWS.staff = {
     return head +
       (T.admin ? '<div class="btns" style="margin-bottom:16px"><button class="btn teal" onclick="staffEdit(\'\')">+ Add a person</button>' +
         '<button class="btn ghost" onclick="staffRolesOpen()">Manage roles</button><button class="btn ghost" id="slink">Link H&amp;S team</button>' +
-        (typeof certImportRun === 'function' ? '<button class="btn ghost" id="scimp" onclick="certImportRun()">Import training matrix</button>' : '') + '</div>' : '') +
+        (typeof certImportRun === 'function' ? '<button class="btn ghost" id="scimp" onclick="certImportRun()">Import training matrix</button>' : '') +
+        '<button class="btn ghost" id="saddr" onclick="staffImportAddresses()">Import addresses</button></div>' : '') +
       '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="sq" placeholder="Search name, phone, email…" value="' + esc(T.q) + '"></div>' +
       '<select id="sst">' + opt('Active','Active', T.status) + opt('Leaver','Leavers', T.status) + opt('all','Everyone', T.status) + '</select>' +
       (areasUsed.length > 1 ? '<select id="sarea">' + opt('','All areas', T.area) + T.areas.map(function(a){ return opt(a, a, T.area); }).join('') + '</select>' : '') +
@@ -1671,7 +1672,8 @@ VIEWS.staffp = {
     var overview = '<div class="card"><h3>Overview</h3><div class="kv">' +
       kv('Staff ID', esc(p.id)) + kv('Full name', esc(p.name)) + kv('Known as', esc(p.knownAs)) +
       kv('Phone', phoneLink) + kv('Email', mailLink) + kv('Area', esc(p.area)) +
-      kv('Start date', esc(staffDay(p.start))) + (p.status === 'Leaver' ? kv('Leave date', esc(staffDay(p.leave))) : '') + '</div>' +
+      kv('Start date', esc(staffDay(p.start))) + (p.status === 'Leaver' ? kv('Leave date', esc(staffDay(p.leave))) : '') +
+      (T.admin && p.address !== undefined ? kv('Pickup address', esc(p.address) + (p.address ? ' · <a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.address) + '" target="_blank" rel="noopener">Map</a>' : '')) : '') + '</div>' +
       '<div class="small muted" style="margin-bottom:6px">Notes</div><div class="notes">' + (p.notes ? esc(p.notes) : '<span class="muted">No notes</span>') + '</div></div>';
     var skills = '<div class="card"><h3>Roles</h3>' + (p.roles.length ? staffTags(p.roles, 'b-Role') : '<div class="muted small">No roles yet.</div>') +
       '<h3 style="margin-top:20px">Tickets held</h3>' + (p.tickets.length ? staffTags(p.tickets, 'b-Ticket') : '<div class="muted small">No tickets recorded.</div>') +
@@ -1701,7 +1703,7 @@ function staffBusy(id, label){ var b = $(id); if (b) { b.disabled = !!label; if 
 /* ---------- add / edit ---------- */
 function staffEdit(id){
   var p = id ? staffFind(id) : null;
-  var f = p ? JSON.parse(JSON.stringify(p)) : { first:'', surname:'', knownAs:'', phone:'', email:'', start:'', area:'North', roles:['Operative'], tickets:[], notes:'', holidayName:'', plannerName:'' };
+  var f = p ? JSON.parse(JSON.stringify(p)) : { first:'', surname:'', knownAs:'', phone:'', email:'', start:'', area:'North', roles:['Operative'], tickets:[], notes:'', holidayName:'', plannerName:'', address:'' };
   T.form = { id: id || '', f: f };
   function field(label, key, type, ph){ return '<div class="field"><label>' + label + '</label><input type="' + (type || 'text') + '" id="sf_' + key + '" value="' + esc(f[key]) + '" placeholder="' + esc(ph || '') + '"></div>'; }
   function checks(list, chosen, key){ return '<div class="schk">' + list.map(function(x){ return '<label><input type="checkbox" data-k="' + key + '" value="' + esc(x) + '"' + (chosen.indexOf(x) > -1 ? ' checked' : '') + '>' + esc(x) + '</label>'; }).join('') + '</div>'; }
@@ -1712,6 +1714,7 @@ function staffEdit(id){
     '<div class="sgrid">' + field('Mobile', 'phone', 'text', '07…') + field('Email', 'email', 'email') + '</div>' +
     '<div class="sgrid">' + field('Start date', 'start', 'date') + field('Name on the holiday sheet', 'holidayName', 'text', 'Filled in automatically when it matches') + '</div>' +
     '<div class="sgrid">' + field('Name on planner', 'plannerName', 'text', 'e.g. Big Jim, James L. Blank = worked out for you') + '<div></div></div>' +
+    field('Pickup address (Staff Admins only)', 'address', 'text', 'e.g. 12 Example Street, Clydebank G81 1AA') +
     '<div class="field"><label>Roles</label>' + checks(T.roles, f.roles, 'roles') + '</div>' +
     '<div class="field"><label>Tickets held</label>' + checks(T.tickets, f.tickets, 'tickets') + '</div>' +
     '<div class="field"><label>Notes</label><textarea id="sf_notes" placeholder="Work notes only. No health or personal details.">' + esc(f.notes) + '</textarea></div>' +
@@ -1722,7 +1725,7 @@ function staffEdit(id){
 function staffSaveForm(){
   var f = { first:$('sf_first').value.trim(), surname:$('sf_surname').value.trim(), knownAs:$('sf_knownAs').value.trim(),
             phone:$('sf_phone').value.trim(), email:$('sf_email').value.trim(), start:$('sf_start').value, area:$('sf_area').value,
-            notes:$('sf_notes').value, holidayName:$('sf_holidayName').value.trim(), plannerName:$('sf_plannerName').value.trim(), roles:[], tickets:[] };
+            notes:$('sf_notes').value, holidayName:$('sf_holidayName').value.trim(), plannerName:$('sf_plannerName').value.trim(), address:$('sf_address').value.trim(), roles:[], tickets:[] };
   Array.prototype.forEach.call(document.querySelectorAll('#sdrawer input[type=checkbox]:checked'), function(cb){ f[cb.getAttribute('data-k')].push(cb.value); });
   var err = $('serr');
   if (!f.first || !f.surname) { err.textContent = 'Enter a first name and a surname.'; err.classList.remove('hide'); return; }
@@ -1806,6 +1809,24 @@ function staffLinkHs(){
   }, function(){ if (b) { b.disabled = false; b.textContent = 'Link H&S team'; } });
 }
 
+
+/* ---------- import pickup addresses from the phone list ---------- */
+function staffImportAddresses(){
+  if (!confirm('Fill in pickup addresses from the office phone list?\n\nOnly names and addresses are read from it. Addresses already on a profile are kept as they are.')) return;
+  var b = $('saddr'); if (b) { b.disabled = true; b.textContent = 'Importing…'; }
+  call('staffImportAddresses', [], function(x){
+    staffLoad(x); render();
+    var r = x.report || {};
+    function block(title, list, empty){ return '<h4 style="margin:14px 0 4px">' + esc(title) + ' (' + list.length + ')</h4>' + (list.length ? '<ul>' + list.map(function(s){ return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '<div class="small muted" style="margin-bottom:10px">' + esc(empty) + '</div>'); }
+    openStaffDrawer(staffHead('Addresses imported', 'Safe to run again: it only fills in empty addresses.') + '<div class="db rep">' +
+      '<p>' + (r.filled || []).length + ' filled in, ' + (r.already || 0) + ' already had an address.</p>' +
+      block('Filled in', r.filled || [], 'Nothing new to fill in.') +
+      block('Not found on the phone list', r.unmatched || [], 'Everyone was found.') +
+      '<p class="small muted" style="margin-top:-6px">Names that don\'t match one row for certain (spelt differently, or not on the list). Add their address on their profile.</p>' +
+      block('On the list with no address', r.noAddress || [], 'None.') +
+      '</div><div class="df"><button class="btn teal" onclick="closeStaffDrawer()">Done</button></div>');
+  }, function(){ if (b) { b.disabled = false; b.textContent = 'Import addresses'; } });
+}
 
 /* ================= HOLIDAYS (Phase 2a) ================= */
 function holLoadPerson(id){
@@ -2738,7 +2759,8 @@ VIEWS.job = {
       '<h1 style="margin:0">' + esc(j.name) + '</h1><div class="muted">' + esc([j.client, jobRange(j.from, j.to)].filter(Boolean).join(' · ')) + '</div>' +
       '<div style="margin-top:8px"><span class="badge b-' + esc(j.type) + '">' + esc(j.type) + '</span></div></div>' +
       '<div class="btns">' + (x.plannerUrl ? '<a class="btn ghost xs" href="' + esc(x.plannerUrl) + '" target="_blank" rel="noopener">Planner sheet</a>' : '') +
-      (x.admin ? '<button class="btn xs" onclick="jobEdit(\'' + esc(j.id) + '\')">Edit</button><button class="btn danger xs" onclick="jobDel()">Delete</button>' : '') + '</div></div>' +
+      (x.admin ? '<button class="btn teal xs" onclick="go(\'jobpickup\',{id:\'' + esc(j.id) + '\'})">Pickups &amp; messages</button>' +
+        '<button class="btn xs" onclick="jobEdit(\'' + esc(j.id) + '\')">Edit</button><button class="btn danger xs" onclick="jobDel()">Delete</button>' : '') + '</div></div>' +
       '<div class="warn hide" id="jsheet" style="margin-top:12px"></div></div>' +
       '<div class="grid two">' + details + '<div></div></div>' + crew;
   }
@@ -2871,6 +2893,179 @@ function jobCrewEdit(i){
     var list = jobCrewList(j); list.splice(i, 1);
     staffBusy('jcdel', 'Removing…'); jobCrewSaveList(list, closeStaffDrawer, 'jcdel');
   };
+}
+/* ================= PICKUPS AND CREW MESSAGES (Phase 2) ================= */
+var JP = { data:null, error:'', date:'', driverId:'', stops:[], dirty:false, busy:false };
+
+function jpDay(iso, long){ return new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', long ? { weekday:'long', day:'numeric', month:'long' } : { weekday:'short', day:'numeric', month:'short' }); }
+function jpMap(q){ return q ? 'https://maps.google.com/?q=' + encodeURIComponent(q) : ''; }
+/**
+ * An address as a stop on a Google Maps route link. Stops in that link are separated by "/", so a
+ * Glasgow flat number like "1/6" or "Flat 2/2" would split one address into two stops. The flat part
+ * is left out (it doesn't change the drive); house number, street and postcode stay.
+ */
+function jpRouteStop(a){
+  return String(a || '')
+    .replace(/\b(flat|apartment|apt)\.?\s*\d+\s*\/\s*\d+\s*,?/gi, '')   // "Flat 2/2,"
+    .replace(/(^|[\s,])\d+\s*\/\s*\d+\s*,?/g, '$1')                       // "1/6" on its own
+    .replace(/\b(flat|apartment|apt)\.?\s*\d+[a-z]?\s*,?/gi, '')          // "Flat 221,"
+    .replace(/\//g, ' ')                                                  // any other slash
+    .replace(/\s*,\s*(,\s*)*/g, ', ').replace(/\s{2,}/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '');
+}
+function jpSite(j){ return [j.address, j.postcode].filter(Boolean).join(', '); }
+/** UK numbers for WhatsApp: 07... -> 447..., +44 ... -> 44... */
+function jpWa(phone){
+  var d = String(phone || '').replace(/[^\d+]/g, '');
+  if (!d) return '';
+  if (d.indexOf('+') === 0) d = d.slice(1);
+  else if (d.indexOf('00') === 0) d = d.slice(2);
+  else if (d.indexOf('0') === 0) d = '44' + d.slice(1);
+  return /^\d{10,15}$/.test(d) ? d : '';
+}
+function jpWaLink(phone, text){ var n = jpWa(phone); return n ? 'https://wa.me/' + n + '?text=' + encodeURIComponent(text) : ''; }
+function jpPerson(id){ return (JP.data && JP.data.people[id]) || { id:id, name:id, planner:id, phone:'', address:'' }; }
+
+function jpLoad(date){
+  JP.error = ''; JP.busy = true;
+  call('jobPickup', [J.open, date || ''], function(x){ jpSet(x); if (S.view === 'jobpickup') render(); },
+    function(e){ JP.busy = false; JP.error = e.message || String(e); if (S.view === 'jobpickup') render(); });
+}
+function jpSet(x){
+  JP.data = x; JP.busy = false; JP.date = x.date; JP.driverId = x.plan.driverId;
+  JP.stops = x.plan.stops.map(function(s){ return { staffId:s.staffId, time:s.time || '' }; });
+  JP.dirty = false;
+}
+
+/* ---------- the messages ---------- */
+function jpDriverText(){
+  var x = JP.data, j = x.job, drv = JP.driverId ? jpPerson(JP.driverId) : null, site = jpSite(j);
+  var lines = ['Pickups – ' + jpDay(JP.date), 'Driver: ' + (drv ? drv.planner : 'not set'), 'Job: ' + j.name + (j.client ? ' (' + j.client + ')' : '')];
+  if (site) lines.push('Site: ' + site, jpMap(site));
+  if (j.start || j.finish) lines.push([j.start && 'Start ' + j.start, j.finish && 'Finish ' + j.finish].filter(Boolean).join(' · '));
+  if (j.contactName || j.contactPhone) lines.push('Site contact: ' + [j.contactName, j.contactPhone].filter(Boolean).join(' '));
+  lines.push('');
+  JP.stops.forEach(function(s, i){
+    var p = jpPerson(s.staffId);
+    lines.push((i + 1) + '. ' + (s.time ? s.time + '  ' : '') + p.planner + (p.phone ? ' – ' + p.phone : ''));
+    if (p.address) lines.push('   ' + p.address, '   ' + jpMap(p.address));
+    else lines.push('   (no address on file)');
+  });
+  var route = JP.stops.map(function(s){ return jpPerson(s.staffId).address; }).filter(Boolean);
+  if (route.length && site) route.push(site);
+  if (drv && drv.address && route.length) route.unshift(drv.address);
+  if (route.length > 1) lines.push('', 'Route: https://www.google.com/maps/dir/' + route.map(function(a){ return encodeURIComponent(jpRouteStop(a)); }).filter(Boolean).join('/'));
+  return lines.join('\n');
+}
+function jpPersonText(id){
+  var x = JP.data, j = x.job, p = jpPerson(id), site = jpSite(j);
+  var drv = JP.driverId ? jpPerson(JP.driverId) : null;
+  var stop = JP.stops.filter(function(s){ return s.staffId === id; })[0];
+  var lines = ['Hi ' + p.planner + ',', 'You\'re on ' + j.name + (j.client ? ' (' + j.client + ')' : '') + ' on ' + jpDay(JP.date, true) + '.'];
+  if (site) lines.push('Site: ' + site, jpMap(site));
+  if (j.start || j.finish) lines.push([j.start && 'Start ' + j.start, j.finish && 'finish ' + j.finish].filter(Boolean).join(', ') + '.');
+  if (id === JP.driverId) lines.push('You\'re driving: I\'ll send your pickup list separately.');
+  else if (stop && drv) lines.push('Pickup' + (stop.time ? ' at ' + stop.time : '') + ': ' + drv.planner + ' will collect you.');
+  else if (drv) lines.push('Driver: ' + drv.planner + '.');
+  if (j.contactName || j.contactPhone) lines.push('Site contact: ' + [j.contactName, j.contactPhone].filter(Boolean).join(' '));
+  return lines.join('\n');
+}
+function jpGroupText(){
+  var x = JP.data, j = x.job, site = jpSite(j), drv = JP.driverId ? jpPerson(JP.driverId) : null;
+  var lines = [j.name + (j.client ? ' (' + j.client + ')' : '') + ' – ' + jpDay(JP.date, true)];
+  if (site) lines.push('Site: ' + site, jpMap(site));
+  if (j.start || j.finish) lines.push([j.start && 'Start ' + j.start, j.finish && 'Finish ' + j.finish].filter(Boolean).join(' · '));
+  if (drv) lines.push('Driver: ' + drv.planner);
+  if (JP.stops.length) { lines.push('', 'Pickups:'); JP.stops.forEach(function(s){ lines.push((s.time ? s.time + '  ' : '') + jpPerson(s.staffId).planner); }); }
+  if (j.contactName || j.contactPhone) lines.push('', 'Site contact: ' + [j.contactName, j.contactPhone].filter(Boolean).join(' '));
+  return lines.join('\n');
+}
+function jpCopy(text, what){
+  var done = function(){ toast((what || 'Message') + ' copied'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function(){ jpCopyOld(text); done(); });
+  else { jpCopyOld(text); done(); }
+}
+function jpCopyOld(text){ var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} t.remove(); }
+function jpCopyFor(id){ jpCopy(id === JP.driverId ? jpDriverText() : jpPersonText(id), 'Message'); }
+function jpShare(text){
+  if (navigator.share) navigator.share({ text:text }).catch(function(){});
+  else jpCopy(text);
+}
+
+/* ---------- page ---------- */
+VIEWS.jobpickup = {
+  enter: function(o){ if (o && o.id) J.open = o.id; JP.data = null; jpLoad(o && o.date); },
+  render: function(){
+    var back = '<a class="link sback" href="#" onclick="go(\'job\',{id:\'' + esc(J.open) + '\'});return false">&larr; Job</a>';
+    if (JP.error) return back + '<div class="warn">' + esc(JP.error) + '</div>';
+    var x = JP.data;
+    if (!x) return back + '<div class="card empty">Loading…</div>';
+    var j = x.job;
+    var dayOpt = x.days.map(function(d){ return '<option value="' + d + '"' + (d === JP.date ? ' selected' : '') + '>' + esc(jpDay(d)) + '</option>'; }).join('');
+    var drivers = x.drivers.concat(x.everyone.map(function(p){ return p.id; }).filter(function(id){ return x.drivers.indexOf(id) < 0; }));
+    var nameOf = function(id){ var e = x.everyone.filter(function(p){ return p.id === id; })[0]; return e ? e.name : id; };
+    var drvOpt = '<option value="">Choose the driver…</option>' + drivers.map(function(id, k){
+      return (k === x.drivers.length && x.drivers.length ? '<option disabled>──────────</option>' : '') + '<option value="' + esc(id) + '"' + (id === JP.driverId ? ' selected' : '') + '>' + esc(nameOf(id)) + '</option>';
+    }).join('');
+    var inStops = JP.stops.map(function(s){ return s.staffId; });
+    var addOpt = '<option value="">+ Add someone…</option>' + x.everyone.filter(function(p){ return inStops.indexOf(p.id) < 0 && p.id !== JP.driverId; }).map(function(p){
+      return '<option value="' + esc(p.id) + '">' + esc(p.name) + (x.onDay.indexOf(p.id) > -1 ? ' (on this job)' : '') + '</option>';
+    }).join('');
+    var stops = JP.stops.length ? JP.stops.map(function(s, i){
+      var p = jpPerson(s.staffId);
+      return '<div class="ecat"><div class="ord"><button title="Earlier" ' + (i === 0 ? 'disabled' : 'onclick="jpMove(' + i + ',-1)"') + '>▲</button><button title="Later" ' + (i === JP.stops.length - 1 ? 'disabled' : 'onclick="jpMove(' + i + ',1)"') + '>▼</button></div>' +
+        '<div style="flex:1;min-width:0"><div class="n">' + (i + 1) + '. ' + esc(p.name) + ' <span class="muted small">' + esc(p.phone || 'no phone') + '</span></div>' +
+        '<div class="small ' + (p.address ? '' : 'muted') + '">' + (p.address ? esc(p.address) + ' · <a href="' + esc(jpMap(p.address)) + '" target="_blank" rel="noopener">Map</a>' : 'No pickup address on their profile') + '</div></div>' +
+        '<input type="time" value="' + esc(s.time) + '" onchange="jpTime(' + i + ',this.value)" style="width:110px">' +
+        '<button class="btn ghost xs" onclick="jpDrop(' + i + ')" title="Take off the list">✕</button></div>';
+    }).join('') : '<div class="muted small" style="padding:10px 0">Nobody to collect yet.</div>';
+
+    var drv = JP.driverId ? jpPerson(JP.driverId) : null;
+    var text = jpDriverText(), drvWa = drv ? jpWaLink(drv.phone, text) : '';
+    var crewIds = [];
+    (JP.driverId ? [JP.driverId] : []).concat(inStops).concat(x.onDay).forEach(function(id){ if (crewIds.indexOf(id) < 0) crewIds.push(id); });
+    var crew = crewIds.map(function(id){
+      var p = jpPerson(id), link = jpWaLink(p.phone, id === JP.driverId ? text : jpPersonText(id));
+      var role = id === JP.driverId ? 'Driver' : (inStops.indexOf(id) > -1 ? 'Pickup' : 'Own way');
+      return '<div class="ecat" style="align-items:center"><div style="flex:1;min-width:0"><span class="n">' + esc(p.name) + '</span> <span class="badge">' + role + '</span></div>' +
+        (link ? '<a class="btn teal xs" href="' + esc(link) + '" target="_blank" rel="noopener">WhatsApp</a>' : '<span class="small muted">no mobile number</span>') +
+        '<button class="btn ghost xs" onclick="jpCopyFor(\'' + esc(id) + '\')">Copy</button></div>';
+    }).join('');
+
+    return back + '<h1>Pickups &amp; messages</h1><p class="sub">' + esc(j.name) + (j.client ? ' · ' + esc(j.client) : '') + '</p>' +
+      '<div class="grid two" style="align-items:start"><div>' +
+      '<div class="card" style="margin-bottom:16px"><div class="sgrid"><div class="field"><label>Day</label><select id="jpday">' + dayOpt + '</select></div>' +
+      '<div class="field"><label>Driver</label><select id="jpdrv">' + drvOpt + '</select></div></div>' +
+      (drv && !drv.phone ? '<div class="jwarn">' + esc(drv.name) + ' has no mobile number on their profile, so WhatsApp can\'t open their chat.</div>' : '') +
+      '<h3 style="margin:14px 0 4px">Pickups, in order</h3>' + stops +
+      '<div class="sgrid" style="margin-top:10px"><select id="jpadd">' + addOpt + '</select><div></div></div>' +
+      '<div class="btns" style="margin-top:12px"><button class="btn teal" id="jpsave"' + (JP.dirty ? '' : ' disabled') + '>' + (JP.dirty ? 'Save pickups' : (x.plan.saved ? 'Saved' : 'Not saved yet')) + '</button></div>' +
+      '<p class="small muted" style="margin:8px 0 0">Saved per day, so you can come back to it. Pickup addresses come from staff profiles (Staff Admins can edit them).</p></div>' +
+      '</div><div>' +
+      '<div class="card" style="margin-bottom:16px"><h3>Driver\'s list</h3><textarea readonly id="jptext" rows="12" style="width:100%;font-family:inherit;font-size:13px">' + esc(text) + '</textarea>' +
+      '<div class="btns" style="margin-top:10px">' + (drvWa ? '<a class="btn teal" href="' + esc(drvWa) + '" target="_blank" rel="noopener">WhatsApp ' + esc(drv.planner) + '</a>' : '<button class="btn teal" disabled>WhatsApp the driver</button>') +
+      '<button class="btn ghost" onclick="jpShare(jpDriverText())">Share</button><button class="btn ghost" onclick="jpCopy(jpDriverText(), \'Driver\\\'s list\')">Copy</button></div></div>' +
+      '<div class="card"><h3 style="display:flex;align-items:center">Message the crew<span style="flex:1"></span><button class="btn ghost xs" onclick="jpCopy(jpGroupText(), \'Group message\')">Copy group message</button></h3>' +
+      '<p class="small muted" style="margin:0 0 6px">Each one opens that person\'s WhatsApp chat with their own message: site, times, pickup and driver.</p>' +
+      (crew || '<div class="muted small">Nobody on this job that day.</div>') + '</div>' +
+      '</div></div>';
+  },
+  bind: function(){
+    if (!$('jpday')) return;
+    $('jpday').onchange = function(e){ if (JP.dirty && !confirm('You have unsaved pickups for this day. Switch day anyway?')) { e.target.value = JP.date; return; } JP.data = null; render(); jpLoad(e.target.value); };
+    $('jpdrv').onchange = function(e){ jpChange(function(){ var id = e.target.value; JP.driverId = id; JP.stops = JP.stops.filter(function(s){ return s.staffId !== id; }); }, id && !JP.data.people[id]); };
+    $('jpadd').onchange = function(e){ var id = e.target.value; if (!id) return; jpChange(function(){ JP.stops.push({ staffId:id, time:'' }); }, !JP.data.people[id]); };
+    $('jpsave').onclick = jpSave;
+  }
+};
+/* someone new (not loaded yet): save so their phone and address come back from the server */
+function jpChange(fn, needsLoad){ fn(); JP.dirty = true; if (needsLoad) jpSave(); else render(); }
+function jpMove(i, d){ var t = JP.stops[i]; JP.stops[i] = JP.stops[i + d]; JP.stops[i + d] = t; JP.dirty = true; render(); }
+function jpTime(i, v){ JP.stops[i].time = v; JP.dirty = true; render(); }
+function jpDrop(i){ JP.stops.splice(i, 1); JP.dirty = true; render(); }
+function jpSave(){
+  var b = $('jpsave'); if (b) { b.disabled = true; b.textContent = 'Saving…'; }
+  call('jobPickupSave', [J.open, JP.date, { driverId:JP.driverId, stops:JP.stops }], function(x){ jpSet(x); render(); toast('Pickups saved'); },
+    function(){ render(); });
 }
 </script>
 
