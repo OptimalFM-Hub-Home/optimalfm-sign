@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-11-29T15:35:12.647Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-11-29T15:48:59.723Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -2899,6 +2899,19 @@ var JP = { data:null, error:'', date:'', driverId:'', stops:[], dirty:false, bus
 
 function jpDay(iso, long){ return new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', long ? { weekday:'long', day:'numeric', month:'long' } : { weekday:'short', day:'numeric', month:'short' }); }
 function jpMap(q){ return q ? 'https://maps.google.com/?q=' + encodeURIComponent(q) : ''; }
+/**
+ * An address as a stop on a Google Maps route link. Stops in that link are separated by "/", so a
+ * Glasgow flat number like "1/6" or "Flat 2/2" would split one address into two stops. The flat part
+ * is left out (it doesn't change the drive); house number, street and postcode stay.
+ */
+function jpRouteStop(a){
+  return String(a || '')
+    .replace(/\b(flat|apartment|apt)\.?\s*\d+\s*\/\s*\d+\s*,?/gi, '')   // "Flat 2/2,"
+    .replace(/(^|[\s,])\d+\s*\/\s*\d+\s*,?/g, '$1')                       // "1/6" on its own
+    .replace(/\b(flat|apartment|apt)\.?\s*\d+[a-z]?\s*,?/gi, '')          // "Flat 221,"
+    .replace(/\//g, ' ')                                                  // any other slash
+    .replace(/\s*,\s*(,\s*)*/g, ', ').replace(/\s{2,}/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '');
+}
 function jpSite(j){ return [j.address, j.postcode].filter(Boolean).join(', '); }
 /** UK numbers for WhatsApp: 07... -> 447..., +44 ... -> 44... */
 function jpWa(phone){
@@ -2940,7 +2953,7 @@ function jpDriverText(){
   var route = JP.stops.map(function(s){ return jpPerson(s.staffId).address; }).filter(Boolean);
   if (route.length && site) route.push(site);
   if (drv && drv.address && route.length) route.unshift(drv.address);
-  if (route.length > 1) lines.push('', 'Route: https://www.google.com/maps/dir/' + route.map(encodeURIComponent).join('/'));
+  if (route.length > 1) lines.push('', 'Route: https://www.google.com/maps/dir/' + route.map(function(a){ return encodeURIComponent(jpRouteStop(a)); }).filter(Boolean).join('/'));
   return lines.join('\n');
 }
 function jpPersonText(id){
