@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-11-29T14:24:14.147Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-11-29T14:49:21.839Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -2726,7 +2726,7 @@ VIEWS.job = {
       kv('Site contact', esc(j.contactName) + (j.contactPhone ? ' · <a href="tel:' + esc(j.contactPhone.replace(/[^\d+]/g, '')) + '">' + esc(j.contactPhone) + '</a>' : '')) + '</div>' +
       (j.notes ? '<div class="small muted" style="margin-bottom:6px">Notes</div><div class="notes">' + esc(j.notes) + '</div>' : '') + '</div>';
     var crew = '<div class="card" style="margin-top:16px"><h3 style="display:flex;align-items:center;gap:10px">Operatives<span style="flex:1"></span>' +
-      (x.admin ? '<button class="btn teal xs" onclick="jobCrewAdd()">+ Add operative</button>' : '') + '</h3>' +
+      (x.admin ? '<button class="btn teal xs" onclick="jobCrewAdd()">+ Add operatives</button>' : '') + '</h3>' +
       (j.crew.length ? '<table class="jcrew"><thead><tr><th>Name</th><th>On the planner as</th><th>Dates</th>' + (x.admin ? '<th></th>' : '') + '</tr></thead><tbody>' +
         j.crew.map(function(c, i){
           return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.planner) + '</td><td>' + esc(jobRange(c.from, c.to)) + '</td>' +
@@ -2793,35 +2793,62 @@ function jobCrewSaveList(list, done, btn){
 }
 function jobCrewAdd(){
   var j = jobFind(J.open); if (!j) return;
-  var pick = '';
-  openStaffDrawer(staffHead('Add an operative', j.name + ' · ' + jobRange(j.from, j.to)) +
-    '<div class="db"><div class="field"><label>Operative</label><input type="text" id="jcq" placeholder="Search name or role…"></div>' +
-    '<div class="jpick" id="jcl"></div>' +
+  var picked = [], seq = 0;
+  openStaffDrawer(staffHead('Add operatives', j.name + ' · ' + jobRange(j.from, j.to)) +
+    '<div class="db"><div class="field"><label>Operatives (tick as many as you need)</label><input type="text" id="jcq" placeholder="Search name or role…"></div>' +
+    '<div class="jpick" id="jcl"></div><div class="small" id="jcn" style="margin-top:6px"></div>' +
     '<div class="sgrid" style="margin-top:12px"><div class="field"><label>From</label><input type="date" id="jcf" min="' + j.from + '" max="' + j.to + '" value="' + j.from + '"></div>' +
     '<div class="field"><label>To</label><input type="date" id="jct" min="' + j.from + '" max="' + j.to + '" value="' + j.to + '"></div></div>' +
+    '<p class="small muted" style="margin:0">Everyone ticked gets these dates. Change anyone\'s dates afterwards with <b>Change</b>.</p>' +
     '<div id="jcw"></div><div class="error hide" id="serr"></div></div>' +
     '<div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="jcgo" disabled>Add</button></div>');
+  var who = function(id){ return J.data.staff.filter(function(s){ return s.id === id; })[0] || { name:id }; };
+  var label = function(){ var n = picked.length; $('jcgo').disabled = !n; $('jcgo').textContent = n ? 'Add ' + n + (n === 1 ? ' operative' : ' operatives') : 'Add'; $('jcn').textContent = n ? 'Selected: ' + picked.map(function(id){ return who(id).name; }).join(', ') : ''; };
   var draw = function(){
     var q = $('jcq').value.toLowerCase();
     $('jcl').innerHTML = J.data.staff.filter(function(s){ return !q || (s.name + ' ' + s.planner + ' ' + s.roles.join(' ')).toLowerCase().indexOf(q) > -1; }).map(function(s){
-      return '<div data-id="' + esc(s.id) + '" class="' + (s.id === pick ? 'on' : '') + '">' + esc(s.name) + ' <span class="muted small">' + esc(s.planner) + (s.roles.length ? ' · ' + esc(s.roles.join(', ')) : '') + '</span></div>';
+      var on = picked.indexOf(s.id) > -1;
+      return '<div data-id="' + esc(s.id) + '" class="' + (on ? 'on' : '') + '"><input type="checkbox" tabindex="-1" style="margin-right:8px"' + (on ? ' checked' : '') + '>' + esc(s.name) +
+        ' <span class="muted small">' + esc(s.planner) + (s.roles.length ? ' · ' + esc(s.roles.join(', ')) : '') + '</span></div>';
     }).join('') || '<div class="muted">Nobody matches.</div>';
   };
+  // warnings for everyone ticked (each checked on the server); a newer check replaces an older one
   var check = function(){
-    $('jcw').innerHTML = ''; $('jcgo').textContent = 'Add';
-    if (!pick) return;
-    call('jobCheckCrew', [j.id, pick, $('jcf').value, $('jct').value], function(r){
-      if (r.warnings && r.warnings.length) { $('jcw').innerHTML = '<div class="jwarn"><b>Check before adding:</b><br>' + r.warnings.map(esc).join('<br>') + '</div>'; $('jcgo').textContent = 'Add anyway'; }
+    var mine = ++seq, from = $('jcf').value, to = $('jct').value, found = [], left = picked.length;
+    $('jcw').innerHTML = '';
+    label();
+    if (!left) return;
+    // already on this job for some of these dates?
+    picked.forEach(function(id){
+      j.crew.forEach(function(c){
+        if (c.staffId === id && c.from <= to && c.to >= from) found.push('<b>' + esc(who(id).name) + ':</b> already on this job ' + esc(jobRange(c.from, c.to)) + '.');
+      });
+    });
+    picked.slice().forEach(function(id){
+      call('jobCheckCrew', [j.id, id, from, to], function(r){
+        if (mine !== seq) return;
+        (r.warnings || []).forEach(function(w){ found.push('<b>' + esc(who(id).name) + ':</b> ' + esc(w)); });
+        if (--left === 0 && found.length) {
+          $('jcw').innerHTML = '<div class="jwarn"><b>Check before adding:</b><br>' + found.join('<br>') + '</div>';
+          $('jcgo').textContent = 'Add anyway (' + picked.length + ')';
+        }
+      });
     });
   };
   $('jcq').addEventListener('input', draw);
-  $('jcl').onclick = function(e){ var d = e.target.closest('[data-id]'); if (!d) return; pick = d.getAttribute('data-id'); $('jcgo').disabled = false; draw(); check(); };
+  $('jcl').onclick = function(e){
+    var d = e.target.closest('[data-id]'); if (!d) return;
+    var id = d.getAttribute('data-id'), k = picked.indexOf(id);
+    if (k > -1) picked.splice(k, 1); else picked.push(id);
+    draw(); check();
+  };
   $('jcf').onchange = check; $('jct').onchange = check;
   draw();
   $('jcgo').onclick = function(){
-    var list = jobCrewList(j);
-    list.push({ staffId:pick, from:$('jcf').value, to:$('jct').value });
-    staffBusy('jcgo', 'Adding… (updating the planner)');
+    if (!picked.length) return;
+    var from = $('jcf').value, to = $('jct').value, list = jobCrewList(j);
+    picked.forEach(function(id){ list.push({ staffId:id, from:from, to:to }); });
+    staffBusy('jcgo', 'Adding ' + picked.length + '… (updating the planner)');
     jobCrewSaveList(list, closeStaffDrawer, 'jcgo');
   };
 }
