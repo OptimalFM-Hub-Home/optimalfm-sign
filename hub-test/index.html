@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-11-29T13:09:37.421Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-11-29T14:24:14.147Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -1701,7 +1701,7 @@ function staffBusy(id, label){ var b = $(id); if (b) { b.disabled = !!label; if 
 /* ---------- add / edit ---------- */
 function staffEdit(id){
   var p = id ? staffFind(id) : null;
-  var f = p ? JSON.parse(JSON.stringify(p)) : { first:'', surname:'', knownAs:'', phone:'', email:'', start:'', area:'North', roles:['Operative'], tickets:[], notes:'', holidayName:'' };
+  var f = p ? JSON.parse(JSON.stringify(p)) : { first:'', surname:'', knownAs:'', phone:'', email:'', start:'', area:'North', roles:['Operative'], tickets:[], notes:'', holidayName:'', plannerName:'' };
   T.form = { id: id || '', f: f };
   function field(label, key, type, ph){ return '<div class="field"><label>' + label + '</label><input type="' + (type || 'text') + '" id="sf_' + key + '" value="' + esc(f[key]) + '" placeholder="' + esc(ph || '') + '"></div>'; }
   function checks(list, chosen, key){ return '<div class="schk">' + list.map(function(x){ return '<label><input type="checkbox" data-k="' + key + '" value="' + esc(x) + '"' + (chosen.indexOf(x) > -1 ? ' checked' : '') + '>' + esc(x) + '</label>'; }).join('') + '</div>'; }
@@ -1711,6 +1711,7 @@ function staffEdit(id){
       '<div class="field"><label>Area</label><select id="sf_area">' + T.areas.map(function(a){ return '<option' + (f.area === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select></div></div>' +
     '<div class="sgrid">' + field('Mobile', 'phone', 'text', '07…') + field('Email', 'email', 'email') + '</div>' +
     '<div class="sgrid">' + field('Start date', 'start', 'date') + field('Name on the holiday sheet', 'holidayName', 'text', 'Filled in automatically when it matches') + '</div>' +
+    '<div class="sgrid">' + field('Name on planner', 'plannerName', 'text', 'e.g. Big Jim, James L. Blank = worked out for you') + '<div></div></div>' +
     '<div class="field"><label>Roles</label>' + checks(T.roles, f.roles, 'roles') + '</div>' +
     '<div class="field"><label>Tickets held</label>' + checks(T.tickets, f.tickets, 'tickets') + '</div>' +
     '<div class="field"><label>Notes</label><textarea id="sf_notes" placeholder="Work notes only. No health or personal details.">' + esc(f.notes) + '</textarea></div>' +
@@ -1721,7 +1722,7 @@ function staffEdit(id){
 function staffSaveForm(){
   var f = { first:$('sf_first').value.trim(), surname:$('sf_surname').value.trim(), knownAs:$('sf_knownAs').value.trim(),
             phone:$('sf_phone').value.trim(), email:$('sf_email').value.trim(), start:$('sf_start').value, area:$('sf_area').value,
-            notes:$('sf_notes').value, holidayName:$('sf_holidayName').value.trim(), roles:[], tickets:[] };
+            notes:$('sf_notes').value, holidayName:$('sf_holidayName').value.trim(), plannerName:$('sf_plannerName').value.trim(), roles:[], tickets:[] };
   Array.prototype.forEach.call(document.querySelectorAll('#sdrawer input[type=checkbox]:checked'), function(cb){ f[cb.getAttribute('data-k')].push(cb.value); });
   var err = $('serr');
   if (!f.first || !f.surname) { err.textContent = 'Enter a first name and a surname.'; err.classList.remove('hide'); return; }
@@ -2625,6 +2626,223 @@ function emailEdit(i){
     list.splice(i, 1);
     staffBusy('edel', 'Deleting…');
     emailSave(list, closeStaffDrawer, 'edel');
+  };
+}
+</script>
+
+<style>
+  .jlist .jr{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+  .jlist .jr:hover{background:#fafbfc}
+  .jlist .jr:last-child{border-bottom:0}
+  .jlist .jn{font-weight:600;color:var(--navy)}
+  .jcrew{width:100%;border-collapse:collapse;font-size:14px}
+  .jcrew td,.jcrew th{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .jcrew th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+  .jcrew tr:last-child td{border-bottom:0}
+  .b-Project{background:var(--navy-soft);color:var(--navy)}
+  .b-Welfare{background:var(--teal-soft);color:var(--teal-dark)}
+  .jwarn{background:#fff4dc;border:1px solid #f0d9a6;color:#8a5a00;border-radius:10px;padding:10px 12px;font-size:13px;margin-top:10px}
+  .jpick{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+  .jpick div{padding:8px 11px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
+  .jpick div:last-child{border-bottom:0}
+  .jpick div.on{background:var(--teal-soft);font-weight:600}
+</style>
+
+<script>
+/* ================= JOBS (Division Planner, Phase 1) ================= */
+var J = { data:null, error:'', open:null, show:'current', q:'' };
+ICONS.jobs = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/></svg>';
+
+VIEWS.plannerInit = { init: function(){
+  NAV.planner = [{ v:'jobs', label:'Jobs', icon:ICONS.jobs, blurb:'Jobs, crews and the Division Planner' }];
+}};
+
+function jobsLoad(){
+  call('jobsData', [], function(x){ J.data = x; J.error = ''; if (S.view === 'jobs' || S.view === 'job') render(); },
+    function(e){ J.error = e.message || String(e); if (S.view === 'jobs' || S.view === 'job') render(); });
+}
+function jobFind(id){ return J.data && J.data.jobs.filter(function(j){ return j.id === id; })[0]; }
+function jobToday(){ var d = new Date(), m = d.getMonth() + 1, x = d.getDate(); return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (x < 10 ? '0' : '') + x; }
+function jobRange(a, b){ return a === b ? staffDay(a) : staffDay(a) + ' to ' + staffDay(b); }
+function jobMap(j){ var q = [j.address, j.postcode].filter(Boolean).join(', '); return q ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) : ''; }
+function jobAfter(x, msg){
+  J.data = x; render();
+  if (x.sheet && !x.sheet.ok) { var w = $('jsheet'); if (w) { w.textContent = x.sheet.message; w.classList.remove('hide'); } toast('Saved in the Hub (planner sheet not updated)'); }
+  else toast((msg || 'Saved') + (x.sheet ? ' · ' + x.sheet.message : ''));
+}
+
+/* ---------- list ---------- */
+VIEWS.jobs = {
+  enter: function(){ jobsLoad(); },
+  render: function(){
+    var head = '<h1>Jobs</h1><p class="sub">Jobs and their crews. The Hub writes each job onto the Division Planner.</p>';
+    if (J.error) return head + '<div class="warn">' + esc(J.error) + '</div>';
+    var x = J.data;
+    if (!x) return head + '<div class="card empty">Loading…</div>';
+    var today = jobToday(), q = J.q.toLowerCase();
+    var list = x.jobs.filter(function(j){
+      if (J.show === 'current' && j.to < today) return false;
+      if (J.show === 'past' && j.to >= today) return false;
+      return !q || (j.name + ' ' + j.client + ' ' + j.address + ' ' + j.postcode + ' ' + j.crew.map(function(c){ return c.name; }).join(' ')).toLowerCase().indexOf(q) > -1;
+    });
+    if (J.show !== 'past') list.sort(function(a, b){ return a.from.localeCompare(b.from); });
+    var opt = function(v, l){ return '<option value="' + v + '"' + (J.show === v ? ' selected' : '') + '>' + l + '</option>'; };
+    return head +
+      '<div class="btns" style="margin-bottom:14px">' + (x.admin ? '<button class="btn teal" onclick="jobEdit(\'\')">+ Create job</button>' : '') +
+      (x.plannerUrl ? '<a class="btn ghost" href="' + esc(x.plannerUrl) + '" target="_blank" rel="noopener">Open the planner sheet</a>' : '') + '</div>' +
+      '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="jq" placeholder="Search job, client, address, operative…" value="' + esc(J.q) + '"></div>' +
+      '<select id="jshow">' + opt('current', 'Current and upcoming') + opt('past', 'Finished') + opt('all', 'All') + '</select><span class="count">' + list.length + '</span></div>' +
+      '<div class="card jlist" style="padding:0">' + (list.length ? list.map(function(j){
+        var on = j.from <= today && j.to >= today;
+        return '<div class="jr" onclick="go(\'job\',{id:\'' + esc(j.id) + '\'})"><div style="flex:1;min-width:0"><div class="jn">' + esc(j.name) + '</div>' +
+          '<div class="small muted">' + esc([j.client, j.postcode].filter(Boolean).join(' · ')) + '</div></div>' +
+          '<span class="badge b-' + esc(j.type) + '">' + esc(j.type) + '</span>' +
+          '<div class="small" style="text-align:right;min-width:150px">' + esc(jobRange(j.from, j.to)) + '<div class="muted">' + (on ? 'On now · ' : '') + j.crew.length + (j.crew.length === 1 ? ' operative' : ' operatives') + '</div></div></div>';
+      }).join('') : '<div class="empty" style="padding:20px">No jobs here yet.' + (x.admin ? ' Use <b>+ Create job</b>.' : '') + '</div>') + '</div>';
+  },
+  bind: function(){
+    if (!$('jq')) return;
+    $('jq').addEventListener('input', function(e){ J.q = e.target.value; var p = e.target.selectionStart; render(); var i = $('jq'); i.focus(); i.setSelectionRange(p, p); });
+    $('jshow').onchange = function(e){ J.show = e.target.value; render(); };
+  }
+};
+
+/* ---------- one job ---------- */
+VIEWS.job = {
+  enter: function(o){ if (o && o.id) J.open = o.id; if (!J.data) jobsLoad(); },
+  render: function(){
+    var back = '<a class="link sback" href="#" onclick="go(\'jobs\');return false">&larr; Jobs</a>';
+    if (J.error) return back + '<div class="warn">' + esc(J.error) + '</div>';
+    if (!J.data) return back + '<div class="card empty">Loading…</div>';
+    var j = jobFind(J.open), x = J.data;
+    if (!j) return back + '<div class="card empty">That job wasn\'t found.</div>';
+    var map = jobMap(j);
+    var kv = function(k, v){ return '<div class="k">' + esc(k) + '</div><div class="v">' + (v || '<span class="muted">Not given</span>') + '</div>'; };
+    var details = '<div class="card"><h3>Details</h3><div class="kv">' +
+      kv('Client', esc(j.client)) + kv('Type', esc(j.type)) +
+      kv('Site', esc([j.address, j.postcode].filter(Boolean).join(', ')) + (map ? ' · <a href="' + esc(map) + '" target="_blank" rel="noopener">Map</a>' : '')) +
+      kv('Dates', esc(jobRange(j.from, j.to))) +
+      kv('Times', esc([j.start && 'Start ' + j.start, j.finish && 'Finish ' + j.finish].filter(Boolean).join(' · '))) +
+      kv('Site contact', esc(j.contactName) + (j.contactPhone ? ' · <a href="tel:' + esc(j.contactPhone.replace(/[^\d+]/g, '')) + '">' + esc(j.contactPhone) + '</a>' : '')) + '</div>' +
+      (j.notes ? '<div class="small muted" style="margin-bottom:6px">Notes</div><div class="notes">' + esc(j.notes) + '</div>' : '') + '</div>';
+    var crew = '<div class="card" style="margin-top:16px"><h3 style="display:flex;align-items:center;gap:10px">Operatives<span style="flex:1"></span>' +
+      (x.admin ? '<button class="btn teal xs" onclick="jobCrewAdd()">+ Add operative</button>' : '') + '</h3>' +
+      (j.crew.length ? '<table class="jcrew"><thead><tr><th>Name</th><th>On the planner as</th><th>Dates</th>' + (x.admin ? '<th></th>' : '') + '</tr></thead><tbody>' +
+        j.crew.map(function(c, i){
+          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.planner) + '</td><td>' + esc(jobRange(c.from, c.to)) + '</td>' +
+            (x.admin ? '<td style="text-align:right"><button class="btn ghost xs" onclick="jobCrewEdit(' + i + ')">Change</button></td>' : '') + '</tr>';
+        }).join('') + '</tbody></table>'
+        : '<div class="muted small">No operatives yet. The planner shows "x" on the job\'s days until someone is added.</div>') +
+      '<p class="small muted" style="margin:10px 0 0">Each operative\'s name goes on the planner on every date in their range, weekends included.</p></div>';
+    return back + '<div class="card" style="margin-bottom:16px"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:220px">' +
+      '<h1 style="margin:0">' + esc(j.name) + '</h1><div class="muted">' + esc([j.client, jobRange(j.from, j.to)].filter(Boolean).join(' · ')) + '</div>' +
+      '<div style="margin-top:8px"><span class="badge b-' + esc(j.type) + '">' + esc(j.type) + '</span></div></div>' +
+      '<div class="btns">' + (x.plannerUrl ? '<a class="btn ghost xs" href="' + esc(x.plannerUrl) + '" target="_blank" rel="noopener">Planner sheet</a>' : '') +
+      (x.admin ? '<button class="btn xs" onclick="jobEdit(\'' + esc(j.id) + '\')">Edit</button><button class="btn danger xs" onclick="jobDel()">Delete</button>' : '') + '</div></div>' +
+      '<div class="warn hide" id="jsheet" style="margin-top:12px"></div></div>' +
+      '<div class="grid two">' + details + '<div></div></div>' + crew;
+  }
+};
+
+/* ---------- create / edit ---------- */
+function jobEdit(id){
+  var j = id ? jobFind(id) : { client:'', name:'', type:'Project', address:'', postcode:'', from:jobToday(), to:jobToday(), start:'', finish:'', contactName:'', contactPhone:'', notes:'' };
+  var f = function(label, key, type, ph){ return '<div class="field"><label>' + label + '</label><input type="' + (type || 'text') + '" id="jf_' + key + '" value="' + esc(j[key] || '') + '" placeholder="' + esc(ph || '') + '"></div>'; };
+  var clients = {};
+  J.data.jobs.forEach(function(x){ if (x.client) clients[x.client] = 1; });
+  if (typeof C !== 'undefined' && C.list) C.list.forEach(function(c){ if (c.company) clients[c.company] = 1; });
+  openStaffDrawer(staffHead(id ? 'Edit job' : 'Create a job', id ? j.name : 'Written onto the Division Planner when you save') +
+    '<div class="db">' +
+    '<div class="field"><label>Client</label><input type="text" id="jf_client" list="jfclients" value="' + esc(j.client) + '" placeholder="e.g. BAM"><datalist id="jfclients">' +
+      Object.keys(clients).sort().map(function(c){ return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></div>' +
+    f('Job name (as it shows on the planner)', 'name', 'text', 'e.g. Chryston High School') +
+    '<div class="field"><label>Type</label><select id="jf_type">' + J.data.types.map(function(t){ return '<option' + (t === j.type ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>' +
+    f('Site address', 'address', 'text', 'e.g. Main Street, Chryston') +
+    '<div class="sgrid">' + f('Postcode', 'postcode', 'text', 'e.g. G69 9LA') + '<div></div></div>' +
+    '<div class="sgrid">' + f('From', 'from', 'date') + f('To', 'to', 'date') + '</div>' +
+    '<div class="sgrid">' + f('Start time', 'start', 'time') + f('Finish time', 'finish', 'time') + '</div>' +
+    '<div class="sgrid">' + f('Site contact', 'contactName', 'text') + f('Contact phone', 'contactPhone', 'tel') + '</div>' +
+    '<div class="field"><label>Notes (Hub only)</label><textarea id="jf_notes" rows="3">' + esc(j.notes) + '</textarea></div>' +
+    '<p class="small muted">Only the job name and the operatives\' names go on the planner sheet. Everything else stays in the Hub.</p>' +
+    '<div class="error hide" id="serr"></div></div>' +
+    '<div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="jsave">' + (id ? 'Save' : 'Create job') + '</button></div>');
+  $('jsave').onclick = function(){
+    var v = function(k){ return $('jf_' + k).value; };
+    staffBusy('jsave', 'Saving… (updating the planner)');
+    call('jobSave', [id, { client:v('client'), name:v('name'), type:v('type'), address:v('address'), postcode:v('postcode'), from:v('from'), to:v('to'),
+      start:v('start'), finish:v('finish'), contactName:v('contactName'), contactPhone:v('contactPhone'), notes:v('notes') }], function(x){
+      closeStaffDrawer();
+      if (!id) { J.open = x.savedId; go('job', { id:x.savedId }); }
+      jobAfter(x, id ? 'Saved' : 'Job created');
+    }, function(e){ staffBusy('jsave'); var er = $('serr'); er.textContent = e.message; er.classList.remove('hide'); });
+  };
+}
+function jobDel(){
+  var j = jobFind(J.open); if (!j) return;
+  if (!confirm('Delete "' + j.name + '"? Its rows come off the Division Planner. This can\'t be undone.')) return;
+  toast('Deleting…');
+  call('jobDelete', [j.id], function(x){ go('jobs'); jobAfter(x, 'Deleted'); });
+}
+
+/* ---------- crew ---------- */
+function jobCrewList(j){ return j.crew.map(function(c){ return { staffId:c.staffId, from:c.from, to:c.to }; }); }
+function jobCrewSaveList(list, done, btn){
+  var j = jobFind(J.open);
+  call('jobCrewSave', [j.id, list], function(x){ if (done) done(); jobAfter(x, 'Crew saved'); },
+    function(e){ if (btn) staffBusy(btn); var er = $('serr'); if (er) { er.textContent = e.message; er.classList.remove('hide'); } });
+}
+function jobCrewAdd(){
+  var j = jobFind(J.open); if (!j) return;
+  var pick = '';
+  openStaffDrawer(staffHead('Add an operative', j.name + ' · ' + jobRange(j.from, j.to)) +
+    '<div class="db"><div class="field"><label>Operative</label><input type="text" id="jcq" placeholder="Search name or role…"></div>' +
+    '<div class="jpick" id="jcl"></div>' +
+    '<div class="sgrid" style="margin-top:12px"><div class="field"><label>From</label><input type="date" id="jcf" min="' + j.from + '" max="' + j.to + '" value="' + j.from + '"></div>' +
+    '<div class="field"><label>To</label><input type="date" id="jct" min="' + j.from + '" max="' + j.to + '" value="' + j.to + '"></div></div>' +
+    '<div id="jcw"></div><div class="error hide" id="serr"></div></div>' +
+    '<div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="jcgo" disabled>Add</button></div>');
+  var draw = function(){
+    var q = $('jcq').value.toLowerCase();
+    $('jcl').innerHTML = J.data.staff.filter(function(s){ return !q || (s.name + ' ' + s.planner + ' ' + s.roles.join(' ')).toLowerCase().indexOf(q) > -1; }).map(function(s){
+      return '<div data-id="' + esc(s.id) + '" class="' + (s.id === pick ? 'on' : '') + '">' + esc(s.name) + ' <span class="muted small">' + esc(s.planner) + (s.roles.length ? ' · ' + esc(s.roles.join(', ')) : '') + '</span></div>';
+    }).join('') || '<div class="muted">Nobody matches.</div>';
+  };
+  var check = function(){
+    $('jcw').innerHTML = ''; $('jcgo').textContent = 'Add';
+    if (!pick) return;
+    call('jobCheckCrew', [j.id, pick, $('jcf').value, $('jct').value], function(r){
+      if (r.warnings && r.warnings.length) { $('jcw').innerHTML = '<div class="jwarn"><b>Check before adding:</b><br>' + r.warnings.map(esc).join('<br>') + '</div>'; $('jcgo').textContent = 'Add anyway'; }
+    });
+  };
+  $('jcq').addEventListener('input', draw);
+  $('jcl').onclick = function(e){ var d = e.target.closest('[data-id]'); if (!d) return; pick = d.getAttribute('data-id'); $('jcgo').disabled = false; draw(); check(); };
+  $('jcf').onchange = check; $('jct').onchange = check;
+  draw();
+  $('jcgo').onclick = function(){
+    var list = jobCrewList(j);
+    list.push({ staffId:pick, from:$('jcf').value, to:$('jct').value });
+    staffBusy('jcgo', 'Adding… (updating the planner)');
+    jobCrewSaveList(list, closeStaffDrawer, 'jcgo');
+  };
+}
+function jobCrewEdit(i){
+  var j = jobFind(J.open); if (!j || !j.crew[i]) return;
+  var c = j.crew[i];
+  openStaffDrawer(staffHead(c.name, j.name + ' · on the planner as "' + c.planner + '"') +
+    '<div class="db"><div class="sgrid"><div class="field"><label>From</label><input type="date" id="jcf" min="' + j.from + '" max="' + j.to + '" value="' + c.from + '"></div>' +
+    '<div class="field"><label>To</label><input type="date" id="jct" min="' + j.from + '" max="' + j.to + '" value="' + c.to + '"></div></div>' +
+    '<div id="jcw"></div><div class="error hide" id="serr"></div></div>' +
+    '<div class="df"><button class="btn danger" id="jcdel" style="margin-right:auto">Remove from job</button><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="jcsave">Save</button></div>');
+  var check = function(){ call('jobCheckCrew', [j.id, c.staffId, $('jcf').value, $('jct').value], function(r){ $('jcw').innerHTML = r.warnings && r.warnings.length ? '<div class="jwarn"><b>Check:</b><br>' + r.warnings.map(esc).join('<br>') + '</div>' : ''; }); };
+  $('jcf').onchange = check; $('jct').onchange = check;
+  $('jcsave').onclick = function(){
+    var list = jobCrewList(j); list[i] = { staffId:c.staffId, from:$('jcf').value, to:$('jct').value };
+    staffBusy('jcsave', 'Saving…'); jobCrewSaveList(list, closeStaffDrawer, 'jcsave');
+  };
+  $('jcdel').onclick = function(){
+    if (!confirm('Take ' + c.name + ' off this job?')) return;
+    var list = jobCrewList(j); list.splice(i, 1);
+    staffBusy('jcdel', 'Removing…'); jobCrewSaveList(list, closeStaffDrawer, 'jcdel');
   };
 }
 </script>
