@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-11-29T16:52:11.623Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2026-11-30T17:42:24.811Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -2748,14 +2748,15 @@ VIEWS.job = {
       kv('Site contact', esc(j.contactName) + (j.contactPhone ? ' · <a href="tel:' + esc(j.contactPhone.replace(/[^\d+]/g, '')) + '">' + esc(j.contactPhone) + '</a>' : '')) + '</div>' +
       (j.notes ? '<div class="small muted" style="margin-bottom:6px">Notes</div><div class="notes">' + esc(j.notes) + '</div>' : '') + '</div>';
     var crew = '<div class="card" style="margin-top:16px"><h3 style="display:flex;align-items:center;gap:10px">Operatives<span style="flex:1"></span>' +
+      (x.admin && jobWeekendDates(j).length ? '<button class="btn ghost xs" onclick="jobWeekendAdd()">+ Add weekend work</button>' : '') +
       (x.admin ? '<button class="btn teal xs" onclick="jobCrewAdd()">+ Add operatives</button>' : '') + '</h3>' +
       (j.crew.length ? '<table class="jcrew"><thead><tr><th>Name</th><th>On the planner as</th><th>Dates</th>' + (x.admin ? '<th></th>' : '') + '</tr></thead><tbody>' +
         j.crew.map(function(c, i){
-          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.planner) + '</td><td>' + esc(jobRange(c.from, c.to)) + '</td>' +
+          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.planner) + '</td><td>' + esc(jobCrewDates(c)) + '</td>' +
             (x.admin ? '<td style="text-align:right"><button class="btn ghost xs" onclick="jobCrewEdit(' + i + ')">Change</button></td>' : '') + '</tr>';
         }).join('') + '</tbody></table>'
         : '<div class="muted small">No operatives yet. The planner shows "x" on the job\'s days until someone is added.</div>') +
-      '<p class="small muted" style="margin:10px 0 0">Each operative\'s name goes on the planner on every date in their range, weekends included.</p></div>';
+      '<p class="small muted" style="margin:10px 0 0">Names go on the planner Monday to Friday. Add Saturdays and Sundays with <b>+ Add weekend work</b>.</p></div>';
     return back + '<div class="card" style="margin-bottom:16px"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:220px">' +
       '<h1 style="margin:0">' + esc(j.name) + '</h1><div class="muted">' + esc([j.client, jobRange(j.from, j.to)].filter(Boolean).join(' · ')) + '</div>' +
       '<div style="margin-top:8px"><span class="badge b-' + esc(j.type) + '">' + esc(j.type) + '</span></div></div>' +
@@ -2808,7 +2809,25 @@ function jobDel(){
 }
 
 /* ---------- crew ---------- */
-function jobCrewList(j){ return j.crew.map(function(c){ return { staffId:c.staffId, from:c.from, to:c.to }; }); }
+function jobCrewList(j){ return j.crew.map(function(c){ return { staffId:c.staffId, from:c.from, to:c.to, days:c.days }; }); }
+function jobIsWeekend(iso){ var n = new Date(iso + 'T12:00:00Z').getUTCDay(); return n === 0 || n === 6; }
+/** "Mon–Fri, 1 Dec to 19 Dec", "Sat 6 Dec", or (crew saved before Mon–Fri) "1 Dec to 19 Dec, every day". */
+function jobCrewDates(c){
+  if (c.days === 'weekdays') return c.from === c.to ? staffDay(c.from) : 'Mon–Fri, ' + jobRange(c.from, c.to);
+  if (c.from === c.to) return staffDay(c.from);
+  return jobRange(c.from, c.to) + ', every day';
+}
+/** Is this person on the job on this date? (the same rule as the planner) */
+function jobCrewOnDay(c, iso){ return iso >= c.from && iso <= c.to && (c.days !== 'weekdays' || !jobIsWeekend(iso)); }
+function jobWeekendDates(j){
+  var out = [];
+  for (var d = new Date(j.from + 'T12:00:00Z'), n = 0; n < 400; n++, d.setUTCDate(d.getUTCDate() + 1)) {
+    var iso = d.toISOString().slice(0, 10);
+    if (iso > j.to) break;
+    if (jobIsWeekend(iso)) out.push(iso);
+  }
+  return out;
+}
 function jobCrewSaveList(list, done, btn){
   var j = jobFind(J.open);
   call('jobCrewSave', [j.id, list], function(x){ if (done) done(); jobAfter(x, 'Crew saved'); },
@@ -2822,7 +2841,7 @@ function jobCrewAdd(){
     '<div class="jpick" id="jcl"></div><div class="small" id="jcn" style="margin-top:6px"></div>' +
     '<div class="sgrid" style="margin-top:12px"><div class="field"><label>From</label><input type="date" id="jcf" min="' + j.from + '" max="' + j.to + '" value="' + j.from + '"></div>' +
     '<div class="field"><label>To</label><input type="date" id="jct" min="' + j.from + '" max="' + j.to + '" value="' + j.to + '"></div></div>' +
-    '<p class="small muted" style="margin:0">Everyone ticked gets these dates. Change anyone\'s dates afterwards with <b>Change</b>.</p>' +
+    '<p class="small muted" style="margin:0">Everyone ticked goes on the planner Monday to Friday between these dates. Add Saturdays and Sundays with <b>+ Add weekend work</b>. Change anyone\'s dates afterwards with <b>Change</b>.</p>' +
     '<div id="jcw"></div><div class="error hide" id="serr"></div></div>' +
     '<div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="jcgo" disabled>Add</button></div>');
   var who = function(id){ return J.data.staff.filter(function(s){ return s.id === id; })[0] || { name:id }; };
@@ -2844,11 +2863,11 @@ function jobCrewAdd(){
     // already on this job for some of these dates?
     picked.forEach(function(id){
       j.crew.forEach(function(c){
-        if (c.staffId === id && c.from <= to && c.to >= from) found.push('<b>' + esc(who(id).name) + ':</b> already on this job ' + esc(jobRange(c.from, c.to)) + '.');
+        if (c.staffId === id && c.from <= to && c.to >= from) found.push('<b>' + esc(who(id).name) + ':</b> already on this job ' + esc(jobCrewDates(c)) + '.');
       });
     });
     picked.slice().forEach(function(id){
-      call('jobCheckCrew', [j.id, id, from, to], function(r){
+      call('jobCheckCrew', [j.id, id, from, to, 'weekdays'], function(r){
         if (mine !== seq) return;
         (r.warnings || []).forEach(function(w){ found.push('<b>' + esc(who(id).name) + ':</b> ' + esc(w)); });
         if (--left === 0 && found.length) {
@@ -2870,7 +2889,7 @@ function jobCrewAdd(){
   $('jcgo').onclick = function(){
     if (!picked.length) return;
     var from = $('jcf').value, to = $('jct').value, list = jobCrewList(j);
-    picked.forEach(function(id){ list.push({ staffId:id, from:from, to:to }); });
+    picked.forEach(function(id){ list.push({ staffId:id, from:from, to:to, days:'weekdays' }); });
     staffBusy('jcgo', 'Adding ' + picked.length + '… (updating the planner)');
     jobCrewSaveList(list, closeStaffDrawer, 'jcgo');
   };
@@ -2878,15 +2897,23 @@ function jobCrewAdd(){
 function jobCrewEdit(i){
   var j = jobFind(J.open); if (!j || !j.crew[i]) return;
   var c = j.crew[i];
+  // a weekend day added by hand stays a single day (any day of the week); everything else is Monday to Friday
+  var single = c.days === 'all' && c.from === c.to && jobIsWeekend(c.from);
+  var note = single ? '<p class="small muted" style="margin:0">Weekend work: change the day, or remove it.</p>'
+    : c.days === 'all' ? '<p class="small muted" style="margin:0">This entry was saved before names went on Monday to Friday only, so it includes weekends. Saving changes it to Monday to Friday. Add weekends back with <b>+ Add weekend work</b>.</p>'
+    : '<p class="small muted" style="margin:0">On the planner Monday to Friday between these dates.</p>';
   openStaffDrawer(staffHead(c.name, j.name + ' · on the planner as "' + c.planner + '"') +
-    '<div class="db"><div class="sgrid"><div class="field"><label>From</label><input type="date" id="jcf" min="' + j.from + '" max="' + j.to + '" value="' + c.from + '"></div>' +
-    '<div class="field"><label>To</label><input type="date" id="jct" min="' + j.from + '" max="' + j.to + '" value="' + c.to + '"></div></div>' +
-    '<div id="jcw"></div><div class="error hide" id="serr"></div></div>' +
-    '<div class="df"><button class="btn danger" id="jcdel" style="margin-right:auto">Remove from job</button><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="jcsave">Save</button></div>');
-  var check = function(){ call('jobCheckCrew', [j.id, c.staffId, $('jcf').value, $('jct').value], function(r){ $('jcw').innerHTML = r.warnings && r.warnings.length ? '<div class="jwarn"><b>Check:</b><br>' + r.warnings.map(esc).join('<br>') + '</div>' : ''; }); };
-  $('jcf').onchange = check; $('jct').onchange = check;
+    '<div class="db">' + (single
+      ? '<div class="field"><label>Day</label><input type="date" id="jcf" min="' + j.from + '" max="' + j.to + '" value="' + c.from + '"></div>'
+      : '<div class="sgrid"><div class="field"><label>From</label><input type="date" id="jcf" min="' + j.from + '" max="' + j.to + '" value="' + c.from + '"></div>' +
+        '<div class="field"><label>To</label><input type="date" id="jct" min="' + j.from + '" max="' + j.to + '" value="' + c.to + '"></div></div>') +
+    note + '<div id="jcw"></div><div class="error hide" id="serr"></div></div>' +
+    '<div class="df"><button class="btn danger" id="jcdel" style="margin-right:auto">Remove' + (single ? ' this day' : ' from job') + '</button><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="jcsave">Save</button></div>');
+  var to = function(){ return single ? $('jcf').value : $('jct').value; };
+  var check = function(){ call('jobCheckCrew', [j.id, c.staffId, $('jcf').value, to(), single ? 'all' : 'weekdays'], function(r){ $('jcw').innerHTML = r.warnings && r.warnings.length ? '<div class="jwarn"><b>Check:</b><br>' + r.warnings.map(esc).join('<br>') + '</div>' : ''; }); };
+  $('jcf').onchange = check; if (!single) $('jct').onchange = check;
   $('jcsave').onclick = function(){
-    var list = jobCrewList(j); list[i] = { staffId:c.staffId, from:$('jcf').value, to:$('jct').value };
+    var list = jobCrewList(j); list[i] = { staffId:c.staffId, from:$('jcf').value, to:to(), days: single ? 'all' : 'weekdays' };
     staffBusy('jcsave', 'Saving…'); jobCrewSaveList(list, closeStaffDrawer, 'jcsave');
   };
   $('jcdel').onclick = function(){
@@ -2895,24 +2922,94 @@ function jobCrewEdit(i){
     staffBusy('jcdel', 'Removing…'); jobCrewSaveList(list, closeStaffDrawer, 'jcdel');
   };
 }
+/** Admins: put operatives on chosen Saturdays and Sundays of the job. */
+function jobWeekendAdd(){
+  var j = jobFind(J.open); if (!j) return;
+  var dates = jobWeekendDates(j); if (!dates.length) return;
+  var days = [], picked = [], seq = 0;
+  // the job's crew first, then everyone else
+  var onJob = {}; j.crew.forEach(function(c){ onJob[c.staffId] = 1; });
+  var people = J.data.staff.filter(function(s){ return onJob[s.id]; }).concat(J.data.staff.filter(function(s){ return !onJob[s.id]; }));
+  openStaffDrawer(staffHead('Add weekend work', j.name + ' · ' + jobRange(j.from, j.to)) +
+    '<div class="db"><div class="field"><label>Days (tick as many as you need)</label></div><div class="jpick" id="jwd" style="max-height:180px"></div>' +
+    '<div class="field" style="margin-top:12px"><label>Operatives (tick as many as you need; this job\'s crew are listed first)</label><input type="text" id="jcq" placeholder="Search name or role…"></div>' +
+    '<div class="jpick" id="jcl"></div><div class="small" id="jcn" style="margin-top:6px"></div>' +
+    '<p class="small muted" style="margin:8px 0 0">Everyone ticked goes on the planner on every day ticked. Anyone already on for a day is skipped.</p>' +
+    '<div id="jcw"></div><div class="error hide" id="serr"></div></div>' +
+    '<div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="jcgo" disabled>Add</button></div>');
+  var who = function(id){ return J.data.staff.filter(function(s){ return s.id === id; })[0] || { name:id }; };
+  var tick = function(on){ return '<input type="checkbox" tabindex="-1" style="margin-right:8px"' + (on ? ' checked' : '') + '>'; };
+  // the new entries: one per person per day, leaving out days they're already on
+  var adds = function(){
+    var out = [];
+    picked.forEach(function(id){ days.forEach(function(d){
+      if (!j.crew.some(function(c){ return c.staffId === id && jobCrewOnDay(c, d); })) out.push({ staffId:id, from:d, to:d, days:'all' });
+    }); });
+    return out;
+  };
+  var label = function(){
+    var n = adds().length;
+    $('jcgo').disabled = !n;
+    $('jcgo').textContent = n ? 'Add ' + n + (n === 1 ? ' day' : ' days') : 'Add';
+    $('jcn').textContent = picked.length ? 'Selected: ' + picked.map(function(id){ return who(id).name; }).join(', ') : '';
+  };
+  var drawDays = function(){
+    $('jwd').innerHTML = dates.map(function(d){ var on = days.indexOf(d) > -1; return '<div data-d="' + d + '" class="' + (on ? 'on' : '') + '">' + tick(on) + esc(staffDay(d)) + '</div>'; }).join('');
+  };
+  var draw = function(){
+    var q = $('jcq').value.toLowerCase();
+    $('jcl').innerHTML = people.filter(function(s){ return !q || (s.name + ' ' + s.planner + ' ' + s.roles.join(' ')).toLowerCase().indexOf(q) > -1; }).map(function(s){
+      var on = picked.indexOf(s.id) > -1;
+      return '<div data-id="' + esc(s.id) + '" class="' + (on ? 'on' : '') + '">' + tick(on) + esc(s.name) +
+        ' <span class="muted small">' + esc(s.planner) + (onJob[s.id] ? ' · on this job' : '') + '</span></div>';
+    }).join('') || '<div class="muted">Nobody matches.</div>';
+  };
+  var check = function(){
+    var mine = ++seq, found = [], left = 0;
+    $('jcw').innerHTML = '';
+    label();
+    if (!days.length) return;
+    var sorted = days.slice().sort();
+    left = picked.length;
+    picked.slice().forEach(function(id){
+      // each day on its own, so the weekdays in between aren't checked
+      var n = sorted.length, warn = [];
+      sorted.forEach(function(d){
+        call('jobCheckCrew', [j.id, id, d, d, 'all'], function(r){
+          if (mine !== seq) return;
+          (r.warnings || []).forEach(function(w){ warn.push(w); });
+          if (--n) return;
+          warn.forEach(function(w){ found.push('<b>' + esc(who(id).name) + ':</b> ' + esc(w)); });
+          if (--left === 0 && found.length) $('jcw').innerHTML = '<div class="jwarn"><b>Check before adding:</b><br>' + found.join('<br>') + '</div>';
+        });
+      });
+    });
+  };
+  $('jwd').onclick = function(e){
+    var el = e.target.closest('[data-d]'); if (!el) return;
+    var d = el.getAttribute('data-d'), k = days.indexOf(d);
+    if (k > -1) days.splice(k, 1); else days.push(d);
+    drawDays(); check();
+  };
+  $('jcq').addEventListener('input', draw);
+  $('jcl').onclick = function(e){
+    var el = e.target.closest('[data-id]'); if (!el) return;
+    var id = el.getAttribute('data-id'), k = picked.indexOf(id);
+    if (k > -1) picked.splice(k, 1); else picked.push(id);
+    draw(); check();
+  };
+  drawDays(); draw(); label();
+  $('jcgo').onclick = function(){
+    var more = adds(); if (!more.length) return;
+    staffBusy('jcgo', 'Adding ' + more.length + '… (updating the planner)');
+    jobCrewSaveList(jobCrewList(j).concat(more), closeStaffDrawer, 'jcgo');
+  };
+}
 /* ================= PICKUPS AND CREW MESSAGES (Phase 2) ================= */
 var JP = { data:null, error:'', date:'', driverId:'', stops:[], dirty:false, busy:false };
 
 function jpDay(iso, long){ return new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', long ? { weekday:'long', day:'numeric', month:'long' } : { weekday:'short', day:'numeric', month:'short' }); }
 function jpMap(q){ return q ? 'https://maps.google.com/?q=' + encodeURIComponent(q) : ''; }
-/**
- * An address as a stop on a Google Maps route link. Stops in that link are separated by "/", so a
- * Glasgow flat number like "1/6" or "Flat 2/2" would split one address into two stops. The flat part
- * is left out (it doesn't change the drive); house number, street and postcode stay.
- */
-function jpRouteStop(a){
-  return String(a || '')
-    .replace(/\b(flat|apartment|apt)\.?\s*\d+\s*\/\s*\d+\s*,?/gi, '')   // "Flat 2/2,"
-    .replace(/(^|[\s,])\d+\s*\/\s*\d+\s*,?/g, '$1')                       // "1/6" on its own
-    .replace(/\b(flat|apartment|apt)\.?\s*\d+[a-z]?\s*,?/gi, '')          // "Flat 221,"
-    .replace(/\//g, ' ')                                                  // any other slash
-    .replace(/\s*,\s*(,\s*)*/g, ', ').replace(/\s{2,}/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '');
-}
 function jpSite(j){ return [j.address, j.postcode].filter(Boolean).join(', '); }
 /** UK numbers for WhatsApp: 07... -> 447..., +44 ... -> 44... */
 function jpWa(phone){
@@ -2948,14 +3045,9 @@ function jpDriverText(){
   JP.stops.forEach(function(s, i){
     var p = jpPerson(s.staffId);
     lines.push((i + 1) + '. ' + (s.time ? s.time + '  ' : '') + p.planner + (p.phone ? ' – ' + p.phone : ''));
-    if (p.address) lines.push('   ' + p.address, '   ' + jpMap(p.address));
-    else lines.push('   (no address on file)');
+    lines.push('   ' + (p.address || '(no address on file)'));
   });
   if (x.kit && x.kit.length) { lines.push('', 'Kit to take:'); x.kit.forEach(function(k){ lines.push('- ' + k); }); }
-  var route = JP.stops.map(function(s){ return jpPerson(s.staffId).address; }).filter(Boolean);
-  if (route.length && site) route.push(site);
-  if (drv && drv.address && route.length) route.unshift(drv.address);
-  if (route.length > 1) lines.push('', 'Route: https://www.google.com/maps/dir/' + route.map(function(a){ return encodeURIComponent(jpRouteStop(a)); }).filter(Boolean).join('/'));
   return lines.join('\n');
 }
 function jpPersonText(id){
