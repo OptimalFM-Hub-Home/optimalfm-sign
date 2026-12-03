@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-12-03T09:17:43.213Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-12-03T19:03:05.000Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -2728,7 +2728,7 @@ function jobAfter(x, msg){
 VIEWS.jobs = {
   enter: function(){ jobsLoad(); },
   render: function(){
-    var head = '<h1>Jobs</h1><p class="sub">Jobs and their crews. The Hub writes each job onto the Division Planner.</p>';
+    var head = '<h1>Jobs</h1><p class="sub">Jobs and their crews. The Hub writes each job onto the Division Planner.</p>' + (typeof projTabs === 'function' ? projTabs('jobs') : '');
     if (J.error) return head + '<div class="warn">' + esc(J.error) + '</div>';
     var x = J.data;
     if (!x) return head + '<div class="card empty">Loading…</div>';
@@ -2800,13 +2800,15 @@ VIEWS.job = {
 };
 
 /* ---------- create / edit ---------- */
-function jobEdit(id){
+/** pre: a new job filled in from a planner project (ProjectsUI), with its source key. */
+function jobEdit(id, pre){
   var j = id ? jobFind(id) : { client:'', name:'', type:'Project', address:'', postcode:'', from:jobToday(), to:jobToday(), start:'', finish:'', contactName:'', contactPhone:'', notes:'' };
+  if (!id && pre) { j = Object.assign({}, j, pre); if (!j.from) j.from = jobToday(); if (!j.to) j.to = j.from; }
   var f = function(label, key, type, ph){ return '<div class="field"><label>' + label + '</label><input type="' + (type || 'text') + '" id="jf_' + key + '" value="' + esc(j[key] || '') + '" placeholder="' + esc(ph || '') + '"></div>'; };
   var clients = {};
   J.data.jobs.forEach(function(x){ if (x.client) clients[x.client] = 1; });
   if (typeof C !== 'undefined' && C.list) C.list.forEach(function(c){ if (c.company) clients[c.company] = 1; });
-  openStaffDrawer(staffHead(id ? 'Edit job' : 'Create a job', id ? j.name : 'Written onto the Division Planner when you save') +
+  openStaffDrawer(staffHead(id ? 'Edit job' : 'Create a job', id ? j.name : (pre ? 'Filled in from the planner. Check it, then save.' : 'Written onto the Division Planner when you save')) +
     '<div class="db">' +
     '<div class="field"><label>Client</label><input type="text" id="jf_client" list="jfclients" value="' + esc(j.client) + '" placeholder="e.g. BAM"><datalist id="jfclients">' +
       Object.keys(clients).sort().map(function(c){ return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></div>' +
@@ -2825,10 +2827,11 @@ function jobEdit(id){
     var v = function(k){ return $('jf_' + k).value; };
     staffBusy('jsave', 'Saving… (updating the planner)');
     call('jobSave', [id, { client:v('client'), name:v('name'), type:v('type'), address:v('address'), postcode:v('postcode'), from:v('from'), to:v('to'),
-      start:v('start'), finish:v('finish'), contactName:v('contactName'), contactPhone:v('contactPhone'), notes:v('notes') }], function(x){
+      start:v('start'), finish:v('finish'), contactName:v('contactName'), contactPhone:v('contactPhone'), notes:v('notes'), source:(!id && pre && pre.source) || '' }], function(x){
       closeStaffDrawer();
       if (!id) { J.open = x.savedId; go('job', { id:x.savedId }); }
       jobAfter(x, id ? 'Saved' : 'Job created');
+      if (!id && pre && typeof projCreated === 'function') projCreated(x.savedId);
     }, function(e){ staffBusy('jsave'); var er = $('serr'); er.textContent = e.message; er.classList.remove('hide'); });
   };
 }
@@ -2866,9 +2869,12 @@ function jobCrewSaveList(list, done, btn){
 }
 function jobCrewAdd(){
   var j = jobFind(J.open); if (!j) return;
-  var picked = [], seq = 0;
+  // a job just created from a planner project: the OPS column's names come ticked
+  var sug = J.suggest && J.suggest.jobId === j.id ? J.suggest : null;
+  J.suggest = null;
+  var picked = sug ? sug.ids.filter(function(id){ return J.data.staff.some(function(s){ return s.id === id; }); }) : [], seq = 0;
   openStaffDrawer(staffHead('Add operatives', j.name + ' · ' + jobRange(j.from, j.to)) +
-    '<div class="db"><div class="field"><label>Operatives (tick as many as you need)</label><input type="text" id="jcq" placeholder="Search name or role…"></div>' +
+    '<div class="db">' + (sug && sug.ops ? '<div class="small" style="margin-bottom:10px">The OPS column on the planner says <b>' + esc(sug.ops) + '</b>' + (picked.length ? ': matched names are ticked.' : ', but no names matched staff for certain. Tick them below.') + '</div>' : '') + '<div class="field"><label>Operatives (tick as many as you need)</label><input type="text" id="jcq" placeholder="Search name or role…"></div>' +
     '<div class="jpick" id="jcl"></div><div class="small" id="jcn" style="margin-top:6px"></div>' +
     '<div class="sgrid" style="margin-top:12px"><div class="field"><label>From</label><input type="date" id="jcf" min="' + j.from + '" max="' + j.to + '" value="' + j.from + '"></div>' +
     '<div class="field"><label>To</label><input type="date" id="jct" min="' + j.from + '" max="' + j.to + '" value="' + j.to + '"></div></div>' +
@@ -2917,6 +2923,7 @@ function jobCrewAdd(){
   };
   $('jcf').onchange = check; $('jct').onchange = check;
   draw();
+  if (picked.length) check();
   $('jcgo').onclick = function(){
     if (!picked.length) return;
     var from = $('jcf').value, to = $('jct').value, list = jobCrewList(j);
@@ -3192,6 +3199,212 @@ function jpSave(){
   call('jobPickupSave', [J.open, JP.date, { driverId:JP.driverId, stops:JP.stops }], function(x){ jpSet(x); render(); toast('Pickups saved'); },
     function(){ render(); });
 }
+</script>
+
+<style>
+  .ptabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+  .ptabs a{padding:7px 13px;border-radius:18px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:600;color:var(--navy);text-decoration:none}
+  .ptabs a.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .ptabs a .pn{display:inline-block;min-width:18px;margin-left:6px;padding:1px 6px;border-radius:10px;background:#d9534f;color:#fff;font-size:11px;text-align:center}
+  .plist .pr{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .plist .pr:last-child{border-bottom:0}
+  .plist .pn2{font-weight:600;color:var(--navy)}
+  .plist .pw{font-size:12px;color:#8a5a00;margin-top:3px}
+  .plist .pd{font-size:12px;color:#b23b37;margin-top:3px}
+  .ps-notcreated,.ps-nocrew{background:#fde8e7;color:#b23b37}
+  .ps-short{background:#fff4dc;color:#8a5a00}
+  .ps-ready{background:var(--teal-soft);color:var(--teal-dark)}
+  .ps-nodate{background:#fff4dc;color:#8a5a00}
+  .ps-past{background:#eef0f3;color:var(--muted)}
+</style>
+
+<script>
+/* ================= PROJECTS: diamond polishing and cleaning projects (from the Division Planner) ================= */
+var PR = { data:null, error:'', loading:false, show:'upcoming', q:'' };
+var PR_VIEWS = { dp:'projdp', clean:'projclean' };
+var PR_STATUS = { notcreated:'No job yet', nocrew:'No crew', short:'Short of crew', ready:'Ready', nodate:'Needs a date', past:'Finished' };
+ICONS.polish = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></svg>';
+ICONS.broom = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 3l-7 7M9 9l6 6-2 6-9-9z"/><path d="M7 15l-2 2M10 17l-2 2"/></svg>';
+
+/* the two pages sit under Jobs, for Planner Admins */
+(function(){
+  var was = VIEWS.plannerInit && VIEWS.plannerInit.init;
+  VIEWS.plannerInit = { init: function(d){
+    if (was) was(d);
+    if (roleIn('planner') !== 'Admin' || !NAV.planner) return;
+    NAV.planner.splice(1, 0, { v:'projdp', label:'Diamond polishing', icon:ICONS.polish, blurb:'Diamond polishing jobs from the planner, and what needs a job or crew' },
+      { v:'projclean', label:'Cleaning projects', icon:ICONS.broom, blurb:'Cleaning projects from the planner, and what needs a job or crew' });
+  }};
+})();
+/** A value inside a JS string inside an onclick attribute. */
+function projJs(v){ return esc(String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'")); }
+function projAdmin(){ return typeof roleIn === 'function' && roleIn('planner') === 'Admin'; }
+
+function projLoad(){
+  if (PR.loading) return;
+  PR.loading = true;
+  call('projData', [], function(x){ PR.data = x; PR.error = ''; PR.loading = false; projRerender(); },
+    function(e){ PR.error = e.message || String(e); PR.loading = false; projRerender(); });
+}
+function projRerender(){ if (S.view === 'projdp' || S.view === 'projclean' || S.view === 'jobs' || S.view === 'home') render(); }
+function projList(id){ return PR.data ? PR.data.lists.filter(function(l){ return l.id === id; })[0] : null; }
+function projFind(key){ var l = PR.data && projList(key.split('|')[0]); return l ? l.rows.filter(function(p){ return p.key === key; })[0] : null; }
+function projAlerts(id){ var l = projList(id); return l ? l.rows.filter(function(p){ return p.alert; }) : []; }
+function projDays(iso){ return Math.round((new Date(iso + 'T12:00:00') - new Date(PR.data.today + 'T12:00:00')) / 864e5); }
+function projWhen(p){
+  if (!p.start) return '';
+  if (p.started) return 'started ' + staffDay(p.start);
+  var n = projDays(p.start);
+  return n === 0 ? 'starts today' : n === 1 ? 'starts tomorrow' : 'starts in ' + n + ' days';
+}
+
+/** The strip at the top of Jobs and the two project pages. */
+function projTabs(on){
+  if (!projAdmin()) return '';
+  if (!PR.data && !PR.error) projLoad();
+  var n = function(id){ var k = PR.data ? projAlerts(id).length : 0; return k ? '<span class="pn">' + k + '</span>' : ''; };
+  var a = function(v, label, extra){ return '<a href="#" class="' + (on === v ? 'on' : '') + '" onclick="go(\'' + v + '\');return false">' + label + (extra || '') + '</a>'; };
+  return '<div class="ptabs">' + a('jobs', 'All jobs') + a('projdp', 'Diamond polishing', n('dp')) + a('projclean', 'Cleaning projects', n('clean')) + '</div>';
+}
+
+/* ---------- a project page ---------- */
+function projView(id){
+  return {
+    enter: function(){ projLoad(); if (!J.data) jobsLoad(); },
+    render: function(){
+      var l = projList(id) || { label: id === 'dp' ? 'Diamond polishing' : 'Cleaning projects' };
+      var head = '<h1>' + esc(l.label) + '</h1><p class="sub">From the "' + (id === 'dp' ? 'DP SUMMARY' : 'CLEANING PROJECTS MASTER') +
+        '" tab of the Division Planner. Keep typing projects there: the Hub reads them and shows what still needs a job or crew.</p>' + projTabs(PR_VIEWS[id]);
+      if (PR.error) return head + '<div class="warn">' + esc(PR.error) + '</div>';
+      if (!PR.data) return head + '<div class="card empty">Loading…</div>';
+      if (!l.ok) return head + '<div class="warn">' + esc(l.error) + '</div>';
+      var today = PR.data.today, q = PR.q.toLowerCase();
+      var counts = { upcoming:0, attention:0, dates:0, ending:0, past:0, all:l.rows.length };
+      var keep = function(p, show){
+        if (show === 'upcoming') return p.status !== 'past' && p.status !== 'nodate';
+        if (show === 'attention') return p.alert;
+        if (show === 'dates') return p.problems.length > 0 && p.status !== 'past';
+        if (show === 'ending') return p.endingSoon;
+        if (show === 'past') return p.status === 'past';
+        return true;
+      };
+      Object.keys(counts).forEach(function(k){ if (k !== 'all') counts[k] = l.rows.filter(function(p){ return keep(p, k); }).length; });
+      var list = l.rows.filter(function(p){
+        return keep(p, PR.show) && (!q || (p.name + ' ' + (p.client || '') + ' ' + (p.mc || '') + ' ' + (p.address || '') + ' ' + (p.ops || '') + ' ' + (p.po || '')).toLowerCase().indexOf(q) > -1);
+      });
+      list.sort(function(a, b){
+        if (PR.show === 'past') return (b.start || '').localeCompare(a.start || '');
+        return (a.start || '9999').localeCompare(b.start || '9999') || a.row - b.row;
+      });
+      var alerts = projAlerts(id);
+      var opt = function(v, label){ return '<option value="' + v + '"' + (PR.show === v ? ' selected' : '') + '>' + label + ' (' + counts[v] + ')</option>'; };
+      return head +
+        (alerts.length ? '<div class="jwarn" style="margin:0 0 14px"><b>' + alerts.length + (alerts.length === 1 ? ' project needs' : ' projects need') + ' a job or crew</b> (starting in the next ' + PR.data.alertDays + ' days, or already started): ' +
+          alerts.map(function(p){ return esc(p.name.trim()) + ' (' + esc(PR_STATUS[p.status].toLowerCase()) + ')'; }).join(' · ') +
+          ' <a href="#" onclick="PR.show=\'attention\';render();return false">Show them</a></div>' : '') +
+        '<div class="btns" style="margin-bottom:14px"><button class="btn ghost" onclick="PR.data=null;render();projLoad()">Refresh</button>' +
+        (l.url ? '<a class="btn ghost" href="' + esc(l.url) + '" target="_blank" rel="noopener">Open the tab</a>' : '') + '</div>' +
+        '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="prq" placeholder="Search project, client, address, OPS, PO…" value="' + esc(PR.q) + '"></div>' +
+        '<select id="prshow">' + opt('upcoming', 'Upcoming and on now') + opt('attention', 'Needs a job or crew') + opt('dates', 'Date problems') +
+        opt('ending', 'Handover in the next ' + PR.data.endDays + ' days') + opt('past', 'Finished') + opt('all', 'All') + '</select><span class="count">' + list.length + '</span></div>' +
+        '<div class="card plist" style="padding:0">' + (list.length ? list.map(projRow).join('') : '<div class="empty" style="padding:20px">Nothing here.</div>') + '</div>';
+    },
+    bind: function(){
+      if (!$('prq')) return;
+      $('prq').addEventListener('input', function(e){ PR.q = e.target.value; var p = e.target.selectionStart; render(); var i = $('prq'); i.focus(); i.setSelectionRange(p, p); });
+      $('prshow').onchange = function(e){ PR.show = e.target.value; render(); };
+    }
+  };
+}
+VIEWS.projdp = projView('dp');
+VIEWS.projclean = projView('clean');
+
+function projRow(p){
+  var dates = esc(p.start ? jobRange(p.start, p.end) : (p.startText || 'No start date'));
+  var sub = [p.client || p.mc, p.list === 'dp' && p.storeNo ? 'Store ' + p.storeNo : '', p.list === 'clean' ? p.description : '', p.pm ? 'PM ' + p.pm : ''].filter(Boolean);
+  var lines = '';
+  if (p.problems.length) lines += '<div class="pd">' + esc(p.problems.join(' · ')) + '. Fix it on the planner tab (row ' + p.row + ').</div>';
+  if (p.crewNote) lines += '<div class="pw">' + esc(p.crewNote.replace(/from (\d{4}-\d{2}-\d{2})$/, function(m, d){ return 'from ' + staffDay(d); })) + '</div>';
+  if (p.missing.length && p.soon) lines += '<div class="pw">Not done yet: ' + esc(p.missing.join(', ')) + '</div>';
+  else if (p.missing.length && p.status !== 'past') lines += '<div class="small muted" style="margin-top:3px">To do: ' + esc(p.missing.join(', ')) + '</div>';
+  if (p.ops) lines += '<div class="small muted" style="margin-top:3px">OPS: ' + esc(p.ops) + (p.opsIds.length ? ' · ' + p.opsIds.length + ' matched to staff' : '') + '</div>';
+  var btns = '';
+  if (p.jobId) btns = '<button class="btn teal xs" onclick="go(\'job\',{id:\'' + projJs(p.jobId) + '\'})">' + (p.status === 'nocrew' || p.status === 'short' ? 'Staff it' : 'Open job') + '</button>' +
+    '<button class="btn ghost xs" onclick="projUnlink(\'' + projJs(p.key) + '\')" title="Stop linking this project to ' + esc(p.jobName) + '">Unlink</button>';
+  else if (p.status !== 'past') btns = '<button class="btn teal xs" onclick="projCreate(\'' + projJs(p.key) + '\')">Create job</button>' +
+    '<button class="btn ghost xs" onclick="projLinkOpen(\'' + projJs(p.key) + '\')">Link a job</button>';
+  return '<div class="pr"><div style="flex:1 1 280px;min-width:0"><div class="pn2">' + esc(p.name) + '</div>' +
+    '<div class="small muted">' + esc(sub.join(' · ')) + '</div>' + lines + '</div>' +
+    '<div class="small" style="text-align:right;min-width:170px">' + dates + '<div class="muted">' + esc(projWhen(p)) + (p.jobId ? ' · ' + p.crewCount + (p.crewCount === 1 ? ' operative' : ' operatives') : '') + '</div>' +
+    '<div style="margin-top:5px"><span class="badge ps-' + esc(p.status) + '">' + esc(PR_STATUS[p.status]) + '</span></div></div>' +
+    '<div class="btns" style="flex:0 0 auto">' + btns + '</div></div>';
+}
+
+/* ---------- create, link ---------- */
+/** Opens the new-job form filled in from the project. After saving, the job opens with the OPS ticked to add. */
+function projCreate(key){
+  var p = projFind(key); if (!p) return;
+  if (!J.data) { toast('Loading jobs…'); call('jobsData', [], function(x){ J.data = x; projCreate(key); }); return; }
+  J.suggest = { key:key, ids:p.opsIds.slice(), ops:p.ops };
+  jobEdit('', p.prefill);
+}
+/** Called by the job form once a job made from a project is saved. */
+function projCreated(jobId){
+  if (!J.suggest) return;
+  J.suggest.jobId = jobId;
+  PR.data = null;
+  setTimeout(function(){ if (S.view === 'job' && J.open === jobId) jobCrewAdd(); }, 300);
+}
+function projLinkOpen(key){
+  var p = projFind(key); if (!p) return;
+  var free = PR.data.jobs.filter(function(j){ return !j.source; });
+  var near = function(j){ return p.start && j.from <= p.end && j.to >= p.start; };
+  free.sort(function(a, b){ return (near(b) ? 1 : 0) - (near(a) ? 1 : 0) || b.from.localeCompare(a.from); });
+  openStaffDrawer(staffHead('Link a job', p.name) +
+    '<div class="db"><p class="small muted" style="margin-top:0">For a job already created in the Hub. Jobs on the project\'s dates are listed first.</p>' +
+    '<div class="field"><label>Job</label><select id="prj"><option value="">Choose the job…</option>' + free.map(function(j){
+      return '<option value="' + esc(j.id) + '">' + esc(j.name) + ' · ' + esc(jobRange(j.from, j.to)) + (near(j) ? ' ✓ same dates' : '') + '</option>';
+    }).join('') + '</select></div><div class="error hide" id="serr"></div></div>' +
+    '<div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="prgo">Link</button></div>');
+  $('prgo').onclick = function(){
+    var jobId = $('prj').value; if (!jobId) return;
+    staffBusy('prgo', 'Linking…');
+    call('projLink', [jobId, key], function(x){ PR.data = x; closeStaffDrawer(); render(); toast('Linked'); },
+      function(e){ staffBusy('prgo'); var er = $('serr'); er.textContent = e.message; er.classList.remove('hide'); });
+  };
+}
+function projUnlink(key){
+  var p = projFind(key); if (!p || !p.jobId) return;
+  if (!confirm('Stop linking "' + p.name.trim() + '" to the Hub job "' + p.jobName + '"? The job itself stays as it is.')) return;
+  call('projLink', [p.jobId, ''], function(x){ PR.data = x; render(); toast('Unlinked'); });
+}
+
+/* ---------- Home: needs your attention ---------- */
+function projAttention(){
+  if (!projAdmin()) return [];
+  if (!PR.data) { if (!PR.error) projLoad(); return []; }
+  var out = [];
+  PR.data.lists.forEach(function(l){
+    l.rows.filter(function(p){ return p.alert; }).sort(function(a, b){ return a.start.localeCompare(b.start); }).forEach(function(p){
+      var what = p.status === 'notcreated' ? 'has no job yet' : p.status === 'nocrew' ? 'has no crew' : 'is short of crew';
+      var sub = [l.label, jobRange(p.start, p.end), p.missing.length ? 'not done: ' + p.missing.join(', ') : ''].filter(Boolean).join(' · ');
+      var act = p.jobId ? 'go(\'job\',{id:\'' + projJs(p.jobId) + '\'})' : 'go(\'' + PR_VIEWS[l.id] + '\');projCreate(\'' + projJs(p.key) + '\')';
+      out.push({ at:p.start, html: hpRow('Project', 'tender', esc(p.name.trim()) + ' ' + esc(projWhen(p)) + ' and ' + what, esc(sub), p.jobId ? 'Staff it' : 'Create job', act) });
+    });
+  });
+  return out;
+}
+
+DEMO.projData = function(){
+  var t = jobToday(), add = function(n){ var d = new Date(t + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  var row = function(list, name, s, e, status, extra){ return Object.assign({ key:list + '|' + name.toLowerCase(), list:list, row:7, name:name, client:'Sample client', start:s, end:e, startText:s, handoverText:e,
+    problems:[], status:status, crewNote:'', soon:true, started:false, endingSoon:false, alert:['notcreated','nocrew','short'].indexOf(status) > -1, missing:['RAMS sent'], checklist:[],
+    opsIds:[], opsUnmatched:[], ops:'', jobId:'', jobName:'', crewCount:0, prefill:{ name:name, from:s, to:e, type:'Project', source:list + '|' + name.toLowerCase() } }, extra || {}); };
+  return { today:t, alertDays:14, endDays:7, jobs:[], lists:[
+    { id:'dp', label:'Diamond polishing', ok:true, url:'', rows:[row('dp', 'Sample Store One', add(3), add(10), 'notcreated', { ops:'Sample A & Sample B', storeNo:'1234' }), row('dp', 'Sample Store Two', '', '', 'nodate', { startText:'TBC', problems:['Start date "TBC" is not a date the Hub can read'], alert:false })] },
+    { id:'clean', label:'Cleaning projects', ok:true, url:'', rows:[row('clean', 'Sample School', add(5), add(20), 'nocrew', { jobId:'J1', jobName:'Sample School', description:'Cleaning' })] }
+  ] };
+};
 </script>
 
 <style>
@@ -3510,6 +3723,7 @@ function hpAttention(){
     if (days === null) rows.push({ at: '', html: hpRow('Inbox', 'inbox', 'You haven\'t scanned your inbox yet', 'Add the clients you deal with to the shared directory', 'Scan now', 'go(\'scan\')') });
     else if (days >= 14) rows.push({ at: '', html: hpRow('Inbox', 'inbox', 'Your inbox was last scanned ' + days + ' days ago', 'Scan new emails since your last scan to keep Clients up to date', 'Scan now', 'go(\'scan\')') });
   }
+  if (typeof projAttention === 'function') rows = rows.concat(projAttention());   // planner projects with no job or crew (Planner Admins)
   return '<div class="card hp-sec"><div class="hp-head"><h3>Needs your attention</h3><span>Only things you own</span></div>' +
     (rows.length ? rows.map(function(r){ return r.html; }).join('') : '<div class="hp-ok">Nothing needs you right now.</div>') + '</div>';
 }
