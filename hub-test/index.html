@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-12-03T08:34:37.847Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-12-03T09:17:43.213Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -3177,7 +3177,7 @@ VIEWS.jobpickup = {
   bind: function(){
     if (!$('jpday')) return;
     $('jpday').onchange = function(e){ if (JP.dirty && !confirm('You have unsaved pickups for this day. Switch day anyway?')) { e.target.value = JP.date; return; } JP.data = null; render(); jpLoad(e.target.value); };
-    $('jpdrv').onchange = function(e){ jpChange(function(){ var id = e.target.value; JP.driverId = id; JP.stops = JP.stops.filter(function(s){ return s.staffId !== id; }); }, id && !JP.data.people[id]); };
+    $('jpdrv').onchange = function(e){ var id = e.target.value; jpChange(function(){ JP.driverId = id; JP.stops = JP.stops.filter(function(s){ return s.staffId !== id; }); }, !!id && !JP.data.people[id]); };
     $('jpadd').onchange = function(e){ var id = e.target.value; if (!id) return; jpChange(function(){ JP.stops.push({ staffId:id, time:'' }); }, !JP.data.people[id]); };
     $('jpsave').onclick = jpSave;
   }
