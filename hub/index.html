@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-12-03T19:04:47.847Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2026-12-03T19:06:48.085Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -1593,7 +1593,7 @@ VIEWS.staff = {
       (T.admin ? '<div class="btns" style="margin-bottom:16px"><button class="btn teal" onclick="staffEdit(\'\')">+ Add a person</button>' +
         '<button class="btn ghost" onclick="staffRolesOpen()">Manage roles</button><button class="btn ghost" id="slink">Link H&amp;S team</button>' +
         (typeof certImportRun === 'function' ? '<button class="btn ghost" id="scimp" onclick="certImportRun()">Import training matrix</button>' : '') +
-        '<button class="btn ghost" id="saddr" onclick="staffImportAddresses()">Import addresses</button></div>' : '') +
+        '<button class="btn ghost" id="saddr" onclick="staffImportAddresses()">Import from phone list</button></div>' : '') +
       '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="sq" placeholder="Search name, phone, email…" value="' + esc(T.q) + '"></div>' +
       '<select id="sst">' + opt('Active','Active', T.status) + opt('Leaver','Leavers', T.status) + opt('all','Everyone', T.status) + '</select>' +
       (areasUsed.length > 1 ? '<select id="sarea">' + opt('','All areas', T.area) + T.areas.map(function(a){ return opt(a, a, T.area); }).join('') + '</select>' : '') +
@@ -1671,10 +1671,23 @@ VIEWS.staffp = {
       '</div></div></div>';
     var overview = '<div class="card"><h3>Overview</h3><div class="kv">' +
       kv('Staff ID', esc(p.id)) + kv('Full name', esc(p.name)) + kv('Known as', esc(p.knownAs)) +
-      kv('Phone', phoneLink) + kv('Email', mailLink) + kv('Area', esc(p.area)) +
-      kv('Start date', esc(staffDay(p.start))) + (p.status === 'Leaver' ? kv('Leave date', esc(staffDay(p.leave))) : '') +
-      (T.admin && p.address !== undefined ? kv('Pickup address', esc(p.address) + (p.address ? ' · <a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.address) + '" target="_blank" rel="noopener">Map</a>' : '')) : '') + '</div>' +
+      kv('Phone', phoneLink) + kv('Email', mailLink) + kv('Area', esc(p.area)) + kv('Department', esc(p.department)) +
+      kv('Start date', esc(staffDay(p.start))) + (p.status === 'Leaver' ? kv('Leave date', esc(staffDay(p.leave))) : '') + '</div>' +
       '<div class="small muted" style="margin-bottom:6px">Notes</div><div class="notes">' + (p.notes ? esc(p.notes) : '<span class="muted">No notes</span>') + '</div></div>';
+    // personal details: only Staff Admins are sent them
+    var personal = '';
+    if (T.admin && p.dob !== undefined) {
+      var mapLink = function(a){ return a ? esc(a) + ' · <a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a) + '" target="_blank" rel="noopener">Map</a>' : ''; };
+      var kinTel = p.kinPhone ? '<a href="tel:' + esc(p.kinPhone.replace(/[^\d+]/g, '')) + '">' + esc(p.kinPhone) + '</a>' : '';
+      personal = '<div class="grid two" style="margin-top:16px"><div class="card"><h3>Personal details</h3><div class="kv">' +
+        kv('Home / pickup address', mapLink(p.address)) +
+        kv('Date of birth', p.dob ? esc(staffDay(p.dob)) + ' (age ' + staffAge(p.dob) + ')' : '') +
+        kv('Gender', esc(p.gender)) + kv('NI number', esc(p.ni)) + kv('Marital status', esc(p.marital)) + '</div>' +
+        '<div class="small muted">Staff Admins only.</div></div>' +
+        '<div class="card"><h3>Next of kin</h3><div class="kv">' +
+        kv('Name', esc(p.kinName)) + kv('Relationship', esc(p.kinRelationship)) + kv('Phone', kinTel) + kv('Address', mapLink(p.kinAddress)) + '</div>' +
+        '<div class="small muted">Staff Admins only.</div></div></div>';
+    }
     var skills = '<div class="card"><h3>Roles</h3>' + (p.roles.length ? staffTags(p.roles, 'b-Role') : '<div class="muted small">No roles yet.</div>') +
       '<h3 style="margin-top:20px">Tickets held</h3>' + (p.tickets.length ? staffTags(p.tickets, 'b-Ticket') : '<div class="muted small">No tickets recorded.</div>') +
       '<div class="small muted" style="margin-top:14px">Card numbers and expiry dates are under Training &amp; certificates below.</div></div>';
@@ -1685,7 +1698,7 @@ VIEWS.staffp = {
         log.length ? log.map(function(l){ return '<div class="slog"><b>' + esc(l.change) + '</b><div class="small muted">' + esc(staffWhen(l.when)) + ' · ' + esc(l.who) + '</div></div>'; }).join('') :
         '<div class="muted small">No changes recorded yet.</div>') + '</div>';
     }
-    return head + '<div class="grid two">' + overview + skills + '</div>' + (typeof certCard === 'function' ? certCard(p) : '') + holCard(p) + (typeof attCard === 'function' ? attCard(p) : '') + act +
+    return head + '<div class="grid two">' + overview + skills + '</div>' + personal + (typeof certCard === 'function' ? certCard(p) : '') + holCard(p) + (typeof attCard === 'function' ? attCard(p) : '') + act +
       '<div class="small muted" style="margin-top:16px">Certificate scans and RAMS will appear on this page as those sections are added.</div>';
   }
 };
@@ -1701,9 +1714,17 @@ function staffHead(title, sub){ return '<div class="dh"><div style="min-width:0;
 function staffBusy(id, label){ var b = $(id); if (b) { b.disabled = !!label; if (label) { b._t = b._t || b.textContent; b.textContent = label; } else if (b._t) b.textContent = b._t; } }
 
 /* ---------- add / edit ---------- */
+// personal details on the form (the server only sends them to Staff Admins)
+var STAFF_PRIVATE_KEYS = ['address', 'dob', 'ni', 'gender', 'marital', 'kinName', 'kinRelationship', 'kinPhone', 'kinAddress'];
+function staffAge(iso){
+  var b = new Date(iso + 'T12:00:00'), n = new Date(), a = n.getFullYear() - b.getFullYear();
+  if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--;
+  return a;
+}
 function staffEdit(id){
   var p = id ? staffFind(id) : null;
-  var f = p ? JSON.parse(JSON.stringify(p)) : { first:'', surname:'', knownAs:'', phone:'', email:'', start:'', area:'North', roles:['Operative'], tickets:[], notes:'', holidayName:'', plannerName:'', address:'' };
+  var f = p ? JSON.parse(JSON.stringify(p)) : { first:'', surname:'', knownAs:'', phone:'', email:'', start:'', area:'North', roles:['Operative'], tickets:[], notes:'', holidayName:'', plannerName:'', address:'', department:'' };
+  STAFF_PRIVATE_KEYS.forEach(function(k){ if (f[k] === undefined) f[k] = ''; });
   T.form = { id: id || '', f: f };
   function field(label, key, type, ph){ return '<div class="field"><label>' + label + '</label><input type="' + (type || 'text') + '" id="sf_' + key + '" value="' + esc(f[key]) + '" placeholder="' + esc(ph || '') + '"></div>'; }
   function checks(list, chosen, key){ return '<div class="schk">' + list.map(function(x){ return '<label><input type="checkbox" data-k="' + key + '" value="' + esc(x) + '"' + (chosen.indexOf(x) > -1 ? ' checked' : '') + '>' + esc(x) + '</label>'; }).join('') + '</div>'; }
@@ -1713,8 +1734,15 @@ function staffEdit(id){
       '<div class="field"><label>Area</label><select id="sf_area">' + T.areas.map(function(a){ return '<option' + (f.area === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select></div></div>' +
     '<div class="sgrid">' + field('Mobile', 'phone', 'text', '07…') + field('Email', 'email', 'email') + '</div>' +
     '<div class="sgrid">' + field('Start date', 'start', 'date') + field('Name on the holiday sheet', 'holidayName', 'text', 'Filled in automatically when it matches') + '</div>' +
-    '<div class="sgrid">' + field('Name on planner', 'plannerName', 'text', 'e.g. Big Jim, James L. Blank = worked out for you') + '<div></div></div>' +
-    field('Pickup address (Staff Admins only)', 'address', 'text', 'e.g. 12 Example Street, Clydebank G81 1AA') +
+    '<div class="sgrid">' + field('Name on planner', 'plannerName', 'text', 'e.g. Big Jim, James L. Blank = worked out for you') + field('Department', 'department', 'text', 'e.g. Operations') + '</div>' +
+    '<h4 style="margin:18px 0 8px">Personal details <span class="small muted" style="font-weight:400">(Staff Admins only)</span></h4>' +
+    field('Home / pickup address', 'address', 'text', 'e.g. 12 Example Street, Clydebank G81 1AA') +
+    '<div class="sgrid">' + field('Date of birth', 'dob', 'date') + field('NI number', 'ni', 'text', 'e.g. QQ123456C') + '</div>' +
+    '<div class="sgrid">' + field('Gender', 'gender') + field('Marital status', 'marital') + '</div>' +
+    '<h4 style="margin:18px 0 8px">Next of kin <span class="small muted" style="font-weight:400">(Staff Admins only)</span></h4>' +
+    '<div class="sgrid">' + field('Name', 'kinName') + field('Relationship', 'kinRelationship', 'text', 'e.g. Wife, Father') + '</div>' +
+    '<div class="sgrid">' + field('Phone', 'kinPhone', 'text', '07…') + '<div></div></div>' +
+    field('Address', 'kinAddress') +
     '<div class="field"><label>Roles</label>' + checks(T.roles, f.roles, 'roles') + '</div>' +
     '<div class="field"><label>Tickets held</label>' + checks(T.tickets, f.tickets, 'tickets') + '</div>' +
     '<div class="field"><label>Notes</label><textarea id="sf_notes" placeholder="Work notes only. No health or personal details.">' + esc(f.notes) + '</textarea></div>' +
@@ -1725,7 +1753,9 @@ function staffEdit(id){
 function staffSaveForm(){
   var f = { first:$('sf_first').value.trim(), surname:$('sf_surname').value.trim(), knownAs:$('sf_knownAs').value.trim(),
             phone:$('sf_phone').value.trim(), email:$('sf_email').value.trim(), start:$('sf_start').value, area:$('sf_area').value,
-            notes:$('sf_notes').value, holidayName:$('sf_holidayName').value.trim(), plannerName:$('sf_plannerName').value.trim(), address:$('sf_address').value.trim(), roles:[], tickets:[] };
+            notes:$('sf_notes').value, holidayName:$('sf_holidayName').value.trim(), plannerName:$('sf_plannerName').value.trim(),
+            department:$('sf_department').value.trim(), roles:[], tickets:[] };
+  STAFF_PRIVATE_KEYS.forEach(function(k){ f[k] = $('sf_' + k).value.trim(); });
   Array.prototype.forEach.call(document.querySelectorAll('#sdrawer input[type=checkbox]:checked'), function(cb){ f[cb.getAttribute('data-k')].push(cb.value); });
   var err = $('serr');
   if (!f.first || !f.surname) { err.textContent = 'Enter a first name and a surname.'; err.classList.remove('hide'); return; }
@@ -1810,22 +1840,23 @@ function staffLinkHs(){
 }
 
 
-/* ---------- import pickup addresses from the phone list ---------- */
+/* ---------- fill in profiles from the phone list ---------- */
 function staffImportAddresses(){
-  if (!confirm('Fill in pickup addresses from the office phone list?\n\nOnly names and addresses are read from it. Addresses already on a profile are kept as they are.')) return;
+  if (!confirm('Fill in staff details from the office phone list?\n\nDepartment, gender, phone, date of birth, NI number, marital status, email, address and next of kin are copied onto profiles where they\'re empty. Anything already on a profile is kept as it is.')) return;
   var b = $('saddr'); if (b) { b.disabled = true; b.textContent = 'Importing…'; }
   call('staffImportAddresses', [], function(x){
     staffLoad(x); render();
     var r = x.report || {};
     function block(title, list, empty){ return '<h4 style="margin:14px 0 4px">' + esc(title) + ' (' + list.length + ')</h4>' + (list.length ? '<ul>' + list.map(function(s){ return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '<div class="small muted" style="margin-bottom:10px">' + esc(empty) + '</div>'); }
-    openStaffDrawer(staffHead('Addresses imported', 'Safe to run again: it only fills in empty addresses.') + '<div class="db rep">' +
-      '<p>' + (r.filled || []).length + ' filled in, ' + (r.already || 0) + ' already had an address.</p>' +
+    openStaffDrawer(staffHead('Phone list imported', 'Safe to run again: it only fills in empty details.') + '<div class="db rep">' +
+      '<p>' + (r.filled || []).length + ' profiles filled in, ' + (r.complete || 0) + ' had nothing new to add.</p>' +
       block('Filled in', r.filled || [], 'Nothing new to fill in.') +
       block('Not found on the phone list', r.unmatched || [], 'Everyone was found.') +
-      '<p class="small muted" style="margin-top:-6px">Names that don\'t match one row for certain (spelt differently, or not on the list). Add their address on their profile.</p>' +
-      block('On the list with no address', r.noAddress || [], 'None.') +
+      '<p class="small muted" style="margin-top:-6px">Names that don\'t match one row for certain (spelt differently, or not on the list). Fill in their details on their profile.</p>' +
+      block('On the phone list with no staff profile', r.notOnProfile || [], 'None.') +
+      '<p class="small muted" style="margin-top:-6px">Add them with <b>+ Add a person</b>, then run this again.</p>' +
       '</div><div class="df"><button class="btn teal" onclick="closeStaffDrawer()">Done</button></div>');
-  }, function(){ if (b) { b.disabled = false; b.textContent = 'Import addresses'; } });
+  }, function(){ if (b) { b.disabled = false; b.textContent = 'Import from phone list'; } });
 }
 
 /* ================= HOLIDAYS (Phase 2a) ================= */
