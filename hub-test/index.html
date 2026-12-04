@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-12-03T19:03:05.000Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-12-04T15:53:55.465Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -1575,6 +1575,11 @@ VIEWS.staffHome = { render: function(){
   var act = T.people.filter(function(p){ return p.status === 'Active'; });
   var count = function(r){ return act.filter(function(p){ return p.roles.indexOf(r) > -1; }).length; };
   var bits = T.roles.map(function(r){ var n = count(r); return n ? n + ' ' + r.toLowerCase() + (n === 1 ? '' : 's') : ''; }).filter(Boolean).slice(0, 4);
+  if (typeof hpTile === 'function') {
+    var lv = act.filter(function(p){ return p.start && daysAgo(p.start) <= 30 && daysAgo(p.start) >= 0; }).length;
+    return hpTile(STAFF_ICONS.people, 'Staff', [[act.length, 'active staff'], [lv, 'started in the last 30 days']],
+      bits.length ? esc(bits.join(' · ')) : '', '', [['Staff list', 'go(\'staff\')', '']]);
+  }
   return '<div class="card" style="margin-top:14px;display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div class="mod" style="cursor:default"><div class="ic">' + STAFF_ICONS.people + '</div></div>' +
     '<div style="flex:1;min-width:200px"><div class="t" style="font-weight:600;color:var(--navy)">Staff</div><div class="muted small">' +
     act.length + ' active' + (bits.length ? ' · ' + esc(bits.join(' · ')) : '') + '</div></div>' +
@@ -2519,9 +2524,8 @@ VIEWS.certalerts = {
 
 /* ---------- Home tile: certificates expiring (anyone in Staff) ---------- */
 (function(){
-  var base = VIEWS.staffHome;
-  VIEWS.staffHome = { render: function(){
-    var html = base ? base.render() : '';
+  VIEWS.certsHome = { render: function(){
+    var html = '';
     var s = CAL.soon;
     if (!s || typeof hpTile !== 'function') return html;
     var list = s.soon.slice(0, 5).map(function(c){
@@ -3624,9 +3628,21 @@ function eqEdit(i){
   .hp-bar b{display:block;height:6px;background:var(--teal)}
   .hp-btns{display:flex;gap:10px;margin-top:auto}
   .hp-btns .btn{flex:1;justify-content:center;text-align:center}
-  .hp-low{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch}
-  .hp-low .hp-feed{flex:999 1 520px;min-width:0;margin:0}
-  .hp-low .hp-reel{flex:1 1 380px;min-width:0;margin:0;display:flex;flex-direction:column;gap:12px}
+  /* Home grid: 12 columns; each row's tiles share the width evenly (no empty gaps) */
+  .hp-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;margin-bottom:20px}
+  .hp-cell{min-width:0;display:flex}
+  .hp-cell > .card{flex:1;margin:0;min-width:0}
+  .hp-feed{margin:0}
+  .hp-reel{margin:0;display:flex;flex-direction:column;gap:12px}
+  .hp-att .hp-row{padding:8px 0;flex-wrap:nowrap;align-items:flex-start;gap:8px}
+  .hp-att .hp-row .hp-txt{flex:1 1 auto}
+  .hp-att .hp-row .hp-tag{font-size:10px;padding:3px 8px}
+  .hp-att .hp-row .link{font-size:12px;white-space:nowrap}
+  .hp-att .hp-row .hp-t{font-size:13px;font-weight:600;line-height:1.35}
+  .hp-att .hp-row .hp-s{display:none}
+  .hp-all .hp-row:first-of-type{border-top:0}
+  @media (max-width:1250px){ .hp-cell{grid-column:span 6 !important} .hp-cell.hp-wide{grid-column:span 12 !important} }
+  @media (max-width:760px){ .hp-cell{grid-column:span 12 !important} }
   .hp-slide{min-height:96px;background:var(--navy);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
   .hp-slide .hp-ttl{color:#fff;font-size:17px;font-weight:600;line-height:1.35;text-decoration:none}
   .hp-slide .hp-ttl:hover{text-decoration:underline}
@@ -3689,7 +3705,7 @@ function hpFetchExtras(){
 }
 
 /* ---------- needs your attention (only what you own) ---------- */
-function hpAttention(){
+function hpAttentionRows(){
   var rows = [];
   var me = hpMe();
   if (hpHas('hs') && typeof H !== 'undefined') {
@@ -3724,8 +3740,26 @@ function hpAttention(){
     else if (days >= 14) rows.push({ at: '', html: hpRow('Inbox', 'inbox', 'Your inbox was last scanned ' + days + ' days ago', 'Scan new emails since your last scan to keep Clients up to date', 'Scan now', 'go(\'scan\')') });
   }
   if (typeof projAttention === 'function') rows = rows.concat(projAttention());   // planner projects with no job or crew (Planner Admins)
-  return '<div class="card hp-sec"><div class="hp-head"><h3>Needs your attention</h3><span>Only things you own</span></div>' +
-    (rows.length ? rows.map(function(r){ return r.html; }).join('') : '<div class="hp-ok">Nothing needs you right now.</div>') + '</div>';
+  return rows;
+}
+var HP_BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>';
+/** The first tile: a count, the first three things, and the full list in a side drawer. */
+function hpAttentionTile(){
+  var rows = hpAttentionRows();
+  var proj = rows.filter(function(r){ return /hp-tag tender">Project</.test(r.html); }).length;
+  var nums = [[rows.length, rows.length === 1 ? 'thing needs you' : 'things need you', rows.length > 0]];
+  if (typeof projAdmin === 'function' && projAdmin()) nums.push([proj, proj === 1 ? 'project needs a job or crew' : 'projects need a job or crew', proj > 0]);
+  else nums.push(['', '']);
+  var list = rows.length ? '<div class="hp-att">' + rows.slice(0, 3).map(function(r){ return r.html; }).join('') + '</div>' : '';
+  var btns = rows.length > 3 ? [['Show all ' + rows.length, 'hpAttentionAll()', 'teal']] : [];
+  return '<div class="card hp-tile hp-att-tile">' + hpTile(HP_BELL, 'Needs your attention', nums, rows.length ? '' : 'Nothing needs you right now.', list, btns).replace(/^<div class="card hp-tile">/, '');
+}
+function hpAttentionAll(){
+  var rows = hpAttentionRows();
+  openStaffDrawer(staffHead('Needs your attention', 'Only things you own') +
+    '<div class="db"><div class="hp-all" id="hpAll">' + (rows.length ? rows.map(function(r){ return r.html; }).join('') : '<div class="hp-ok">Nothing needs you right now.</div>') + '</div></div>');
+  // following a link closes the drawer
+  $('hpAll').addEventListener('click', function(e){ if (e.target.closest('button.link')) closeStaffDrawer(); });
 }
 
 /* ---------- tiles ---------- */
@@ -3735,47 +3769,31 @@ function hpTile(icon, title, nums, note, extra, btns){
     (note ? '<p class="hp-note">' + note + '</p>' : '') + (extra || '') +
     '<div class="hp-btns">' + btns.map(function(b){ return '<button class="btn ' + (b[2] || 'ghost') + '" onclick="' + b[1] + '">' + esc(b[0]) + '</button>'; }).join('') + '</div></div>';
 }
-function hpTiles(){
-  var out = [];
-  if (hpHas('contacts') && typeof C !== 'undefined') {
-    var month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
-    var added = C.list.filter(function(c){ return c.added && new Date(c.added) >= month; }).length;
-    var note = '', bar = '';
-    var mg = HP.extras && HP.extras.management || [];
-    if (mg.length) {
-      var done = mg.filter(function(m){ return m.done; }).length;
-      if (done < mg.length) {
-        note = 'Management inbox scans: ' + done + ' of ' + mg.length + ' done';
-        bar = '<div class="hp-bar" role="img" aria-label="' + done + ' of ' + mg.length + ' scanned"><b style="width:' + Math.round(done / mg.length * 100) + '%"></b></div>';
-      }
-    } else if (HP.extras && HP.extras.scanned) {
-      note = HP.extras.scanned + (HP.extras.scanned === 1 ? ' person has' : ' people have') + ' scanned their inbox';
-    }
-    out.push(hpTile(ICONS.people, 'Clients', [[C.list.length, 'contacts'], [added, 'added this month']], note, bar,
-      [['Find a client', 'go(\'clients\')'], ['Scan inbox', 'go(\'scan\')', '']]));
-  }
-  if (hpHas('hs') && typeof H !== 'undefined') {
-    var wait = H.jobs.filter(function(j){ return j.status === 'Awaiting signatures'; }).length;
-    var wk = Date.now() - 7 * 864e5, signed = 0, latest = null;
-    H.jobs.forEach(function(j){ j.ops.forEach(function(o){ if (o.signedAt) { if (new Date(o.signedAt) > wk) signed++; if (!latest || o.signedAt > latest.at) latest = { at:o.signedAt, who:o.name, job:j.name }; } }); });
-    out.push(hpTile(ICONS.shield, 'Health &amp; Safety', [[wait, 'RAMS awaiting signatures', wait > 0], [signed, 'signatures in the last 7 days']],
-      latest ? 'Latest: ' + esc(latest.who) + ' signed ' + esc(latest.job) + ', ' + esc(hpAgo(latest.at).toLowerCase()) : '', '',
-      [['View RAMS', 'go(\'rams\')'], ['Create RAMS', 'go(\'ramsnew\')', '']]));
-  }
-  if (hpHas('pipeline') && typeof P !== 'undefined') {
-    if (!P.ready) {
-      out.push(hpTile(HP_ICONS.pipe, 'Pipeline', [['–', 'new tenders this week'], ['–', 'new awards this week']], P.loaded ? 'Not set up yet.' : 'Loading…', '', [['Open Pipeline', 'go(\'pipe\')', '']]));
-    } else {
-      var wkn = P.notices.filter(pipeIsNewThisWeek);
-      var closing = P.notices.filter(function(n){ return n.stage !== 'Award' && pipeOpenStatus(n) && n.deadline && new Date(n.deadline) > Date.now() && new Date(n.deadline) - Date.now() < 7 * 864e5; }).length;
-      out.push(hpTile(HP_ICONS.pipe, 'Pipeline', [[wkn.filter(function(n){ return n.stage !== 'Award'; }).length, 'new tenders this week'], [wkn.filter(function(n){ return n.stage === 'Award'; }).length, 'new awards this week']],
-        closing + (closing === 1 ? ' open tender closes' : ' open tenders close') + ' in the next 7 days', '',
-        [['Awards', 'go(\'pipeawards\')'], ['Tenders', 'go(\'pipetenders\')', '']]));
-    }
-  }
-  // Any other section that still only has an old-style home card
-  S.modules.forEach(function(m){ if (['contacts','hs','pipeline'].indexOf(m.id) < 0 && hpHas(m.id) && VIEWS[m.id + 'Home']) out.push(VIEWS[m.id + 'Home'].render()); });
-  return out.length ? '<div class="hp-tiles">' + out.join('') + '</div>' : '';
+function hpTileHs(){
+  if (!hpHas('hs') || typeof H === 'undefined') return '';
+  var wait = H.jobs.filter(function(j){ return j.status === 'Awaiting signatures'; }).length;
+  var wk = Date.now() - 7 * 864e5, signed = 0, latest = null;
+  H.jobs.forEach(function(j){ j.ops.forEach(function(o){ if (o.signedAt) { if (new Date(o.signedAt) > wk) signed++; if (!latest || o.signedAt > latest.at) latest = { at:o.signedAt, who:o.name, job:j.name }; } }); });
+  return hpTile(ICONS.shield, 'Health &amp; Safety', [[wait, 'RAMS awaiting signatures', wait > 0], [signed, 'signatures in the last 7 days']],
+    latest ? 'Latest: ' + esc(latest.who) + ' signed ' + esc(latest.job) + ', ' + esc(hpAgo(latest.at).toLowerCase()) : '', '',
+    [['View RAMS', 'go(\'rams\')'], ['Create RAMS', 'go(\'ramsnew\')', '']]);
+}
+function hpTilePipe(){
+  if (!hpHas('pipeline') || typeof P === 'undefined') return '';
+  if (!P.ready) return hpTile(HP_ICONS.pipe, 'Pipeline', [['–', 'new tenders this week'], ['–', 'new awards this week']], P.loaded ? 'Not set up yet.' : 'Loading…', '', [['Open Pipeline', 'go(\'pipe\')', '']]);
+  var wkn = P.notices.filter(pipeIsNewThisWeek);
+  var closing = P.notices.filter(function(n){ return n.stage !== 'Award' && pipeOpenStatus(n) && n.deadline && new Date(n.deadline) > Date.now() && new Date(n.deadline) - Date.now() < 7 * 864e5; }).length;
+  return hpTile(HP_ICONS.pipe, 'Pipeline', [[wkn.filter(function(n){ return n.stage !== 'Award'; }).length, 'new tenders this week'], [wkn.filter(function(n){ return n.stage === 'Award'; }).length, 'new awards this week']],
+    closing + (closing === 1 ? ' open tender closes' : ' open tenders close') + ' in the next 7 days', '',
+    [['Awards', 'go(\'pipeawards\')'], ['Tenders', 'go(\'pipetenders\')', '']]);
+}
+function hpTileView(id){ return hpHas(id) && VIEWS[id + 'Home'] ? VIEWS[id + 'Home'].render() : ''; }
+/** One row of the grid: the tiles share the 12 columns evenly. */
+function hpRowOf(cells){
+  cells = cells.filter(Boolean);
+  if (!cells.length) return '';
+  var span = Math.max(3, Math.floor(12 / cells.length));
+  return cells.map(function(c, k){ return '<div class="hp-cell' + (cells.length % 2 && k === cells.length - 1 ? ' hp-wide' : '') + '" style="grid-column:span ' + span + '">' + c + '</div>'; }).join('');
 }
 
 /* ---------- recent activity (whole Hub, only sections you can see) ---------- */
@@ -3814,8 +3832,9 @@ HOME = {
     if (hpHas('hs')) acts.push('<button class="btn" onclick="go(\'ramsnew\')">Create RAMS</button>');
     return '<div class="hp-top"><div><p class="hp-date">' + esc(today) + '</p><h1>' + hpGreeting() + ', ' + esc(first) + '</h1></div>' +
       (acts.length ? '<div class="hp-acts">' + acts.join('') + '</div>' : '') + '</div>' +
-      hpAttention() + hpTiles() +
-      '<div class="hp-low">' + hpNews() + hpActivity() + '</div>';
+      // Row 1: needs your attention, H&S, Staff, Pipeline. Row 2: certificates expiring, news, activity.
+      '<div class="hp-grid">' + hpRowOf([hpAttentionTile(), hpTileHs(), hpTileView('staff'), hpTilePipe()]) + '</div>' +
+      '<div class="hp-grid">' + hpRowOf([hpHas('staff') && VIEWS.certsHome ? VIEWS.certsHome.render() : '', hpNews(), hpActivity()]) + '</div>';
   },
   bind: function(){ hpReelStart(); }
 };
