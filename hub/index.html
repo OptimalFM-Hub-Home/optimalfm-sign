@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-12-05T16:15:07.975Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2026-12-05T16:29:40.887Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OptimalFM Hub">
 <meta name="theme-color" content="#313F7A">
-<script>window.HUB_BUILD = '6fb4e6b65545';</script>
+<script>window.HUB_BUILD = '8e6cd4511c55';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3832,6 +3832,9 @@ function eqEdit(i){
   .hp-job .jc{font-size:13px;color:var(--muted);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hp-job .jc.no{color:#9B1C14;font-weight:600}
   .hp-job .ju{font-size:12px;color:var(--muted);margin-top:2px}
+  .hp-job .jr{display:inline-block;font-size:12px;font-weight:600;margin-top:6px;padding:2px 8px;border-radius:999px}
+  .hp-job .jr.ok{background:var(--teal-soft);color:var(--teal-dark)} .hp-job .jr.part{background:#fff4dc;color:#8a5a00} .hp-job .jr.none{background:#f2f3f5;color:var(--muted)}
+  .hp-job .jr.go{cursor:pointer} .hp-job .jr.go:hover{text-decoration:underline}
   .hp-tag.plan{background:#F1F0F4;color:#5B5670}
   .hp-later{font-size:13px;color:var(--muted);margin:0}
   .hp-later b{color:var(--navy);font-weight:600}
@@ -3993,7 +3996,17 @@ function hpJob(e, today){
   var open = e.hubId ? ' go" onclick="closeStaffDrawerIf();go(\'job\',{id:\'' + esc(e.hubId) + '\'})' : '';
   return '<div class="hp-job' + (e.noCrew ? ' bad' : '') + open + '"><div class="jt"><div class="jn">' + esc(e.name) + '</div>' +
     (e.hubId ? '' : '<span class="hp-tag plan">Planner only</span>') + '</div>' + crew +
-    (e.until ? '<div class="ju">' + esc(hpUntil(e, today)) + '</div>' : '') + '</div>';
+    (e.until ? '<div class="ju">' + esc(hpUntil(e, today)) + '</div>' : '') + hpRams(e) + '</div>';
+}
+/** A Hub job's RAMS on the tile: signed / waiting / none (only for people with H&S access; planner-only rows can't have RAMS). */
+function hpRams(e){
+  if (!e.hubId || !hpHas('hs') || typeof hsJob !== 'function') return '';
+  var rs = (e.rams || []).map(hsJob).filter(Boolean);
+  if (!rs.length) return '<div><span class="jr none">No RAMS linked</span></div>';
+  var s = 0, t = 0; rs.forEach(function(r){ var p = hsProg(r); s += p.s; t += p.t; });
+  var txt = t && s === t ? '✓ RAMS signed' + (t ? ' (' + t + ')' : '') : t ? 'RAMS ' + s + ' of ' + t + ' signed' : 'RAMS · nobody to sign yet';
+  var click = rs.length === 1 ? ' go" onclick="event.stopPropagation();closeStaffDrawerIf();openJob(\'' + esc(rs[0].id) + '\')" title="Open the RAMS' : '" title="' + rs.length + ' RAMS: open the job to see them';
+  return '<div><span class="jr ' + (t && s === t ? 'ok' : 'part') + click + '">' + esc(txt) + (rs.length > 1 ? ' · ' + rs.length + ' RAMS' : '') + '</span></div>';
 }
 function closeStaffDrawerIf(){ var d = $('sdrawer'); if (d && d.classList.contains('open')) closeStaffDrawer(); }
 var HP_LIVE_SHOW = 9;
@@ -4028,7 +4041,7 @@ function hpLiveAll(){
     '<div class="hp-jobs" style="grid-template-columns:1fr">' + x.live.map(function(e){ return hpJob(e, x.today); }).join('') + '</div>' +
     (x.later.length ? '<h3 style="margin:22px 0 10px">Later this week</h3><div class="hp-jobs" style="grid-template-columns:1fr">' + x.later.map(function(l){
       return '<div class="hp-job' + (l.hubId ? ' go" onclick="closeStaffDrawerIf();go(\'job\',{id:\'' + esc(l.hubId) + '\'})' : '') + '"><div class="jt"><div class="jn">' + esc(l.name) + '</div>' +
-        (l.hubId ? '' : '<span class="hp-tag plan">Planner only</span>') + '</div><div class="ju">Starts ' + esc(hpDay(l.start)) + '</div></div>'; }).join('') + '</div>' : '') + '</div>');
+        (l.hubId ? '' : '<span class="hp-tag plan">Planner only</span>') + '</div><div class="ju">Starts ' + esc(hpDay(l.start)) + '</div>' + hpRams(l) + '</div>'; }).join('') + '</div>' : '') + '</div>');
 }
 
 /* ---------- tiles ---------- */
