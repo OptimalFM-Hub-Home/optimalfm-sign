@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-12-05T17:44:57.477Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-12-05T18:00:46.808Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hub TEST">
 <meta name="theme-color" content="#8a5a00">
-<script>window.HUB_BUILD = '923687d118d7';</script>
+<script>window.HUB_BUILD = '90cca3c191d8';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2301,10 +2301,36 @@ function nsToStaff(id){
   var s = nsFind(id);
   if (!confirm('Add ' + nsName(s) + ' to Staff?\n\nTheir details, address, date of birth, NI number and next of kin go on their Staff profile. Their bank and health answers are then cleared from the starters list: they stay in the signed PDF.')) return;
   staffBusy('nsadd', 'Adding…');
-  call('starterToStaff', [id], function(x){
-    nsAfter(x, 'Added to Staff as ' + x.staffId + (x.staffWarning ? '. ' + x.staffWarning : ''));
+  nsToStaffGo(id, '');
+}
+/* staffId: '' = add (the server says if someone on Staff has the same name), or the Staff ID to update instead */
+function nsToStaffGo(id, staffId){
+  call('starterToStaff', [id, staffId], function(x){
+    if (x.match) { staffBusy('nsadd'); nsSameName(id, x.match); return; }
+    nsAfter(x, (x.updated ? 'Updated ' + x.staffId + ' from their start pack' : 'Added to Staff as ' + x.staffId) + (x.staffWarning ? '. ' + x.staffWarning : ''));
     if (typeof staffFetch === 'function') staffFetch();
-  }, function(){ staffBusy('nsadd'); });
+  }, function(){ staffBusy('nsadd'); staffBusy('nsupd'); });
+}
+/* Someone active on Staff already has this name: update them, or stop */
+function nsSameName(id, m){
+  var s = nsFind(id);
+  function kv(k, v){ return v ? '<div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div>' : ''; }
+  openStaffDrawer(staffHead('Already on Staff', nsName(s)) + '<div class="db">' +
+    '<p><b>' + esc(m.name) + '</b> is already on Staff. Is this the same person?</p>' +
+    '<div class="card"><div class="kv">' + kv('Staff ID', m.id) + kv('Phone', m.phone) + kv('Email', m.email) + kv('Started', m.start ? staffDay(m.start) : '') +
+      kv('Roles', (m.roles || []).join(', ')) + kv('Department', m.department) + '</div></div>' +
+    '<p class="small muted">If it is, their profile is updated with the start pack answers (address, date of birth, NI number, next of kin, department and so on). Their start date, area and holiday name stay as they are. Their bank and health answers are then cleared from the starters list: they stay in the signed PDF.</p>' +
+    '<p class="small muted">If it\'s a different person with the same name, change the name on one of them first (for example add a middle initial), then press Add to Staff again.</p>' +
+    '<div class="error hide" id="nserr"></div></div>' +
+    '<div class="df"><button class="btn ghost" onclick="nsShow(\'' + esc(id) + '\')">Back</button>' +
+    '<button class="btn teal" id="nsupd">Yes, update ' + esc(m.id) + '</button></div>');
+  $('nsupd').onclick = function(){
+    staffBusy('nsupd', 'Updating…');
+    call('starterToStaff', [id, m.id], function(x){
+      nsShow(id); nsAfter(x, 'Updated ' + x.staffId + ' from their start pack' + (x.staffWarning ? '. ' + x.staffWarning : ''));
+      if (typeof staffFetch === 'function') staffFetch();
+    }, function(e){ staffBusy('nsupd'); var er = $('nserr'); er.textContent = e.message; er.classList.remove('hide'); });
+  };
 }
 function nsPdf(id){
   var s = nsFind(id);
