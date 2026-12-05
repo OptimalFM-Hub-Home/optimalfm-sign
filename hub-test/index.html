@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-12-04T16:15:47.275Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-12-05T12:32:57.739Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,6 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hub TEST">
 <meta name="theme-color" content="#8a5a00">
+<script>window.HUB_BUILD = '43a5b8ce0cb9';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3967,17 +3968,29 @@ function hpReelStart(){
   .live.off .dot{background:#d9a441}
   .live button{background:none;border:0;padding:0;color:var(--navy);text-decoration:underline;font-size:12px}
   .live button:disabled{opacity:.5;cursor:default;text-decoration:none}
+  .live.new{border-color:var(--teal);color:var(--navy)}
+  .live.new button{font-weight:600}
 </style>
 
 <script>
 /* ================= LIVE UPDATES =================
  * Each open page asks every 45-60 seconds whether anything has changed, and only fetches
  * fresh data if it has. Lists update in place. Forms being filled in are never redrawn.
- * Checks pause while the tab is hidden. */
+ * Checks pause while the tab is hidden.
+ *
+ * The Refresh button reads everything again: H&S and Clients, plus Jobs, projects, live jobs,
+ * Staff, Pipeline, Email, Equipment and expiring certificates if they've been opened. Coming
+ * back to the Hub after RESUME_MS away does the same.
+ *
+ * New versions: the Hub app on GitHub Pages carries a build stamp (HUB_BUILD) and the site has
+ * version.json with the latest one. When they differ, the bar offers "Reload"; the Refresh button
+ * and coming back to the Hub with nothing open reload straight away. The reload adds ?v=<build>
+ * so no browser copy of the old page can be used. */
 (function(){
-  var BASE = 45000, JITTER = 15000, SETTLE = 30000, MAX_WAIT = 300000;
+  var BASE = 45000, JITTER = 15000, SETTLE = 30000, MAX_WAIT = 300000, RESUME_MS = 300000, BUILD_EVERY = 300000;
   var L = { seen:{}, again:{}, first:true, force:false, checked:0, fails:0, timer:null, checking:false,
-            fetching:0, pending:0, gen:0, jobDirty:false, bar:null, text:null, btn:null };
+            fetching:0, pending:0, gen:0, jobDirty:false, bar:null, text:null, btn:null,
+            quiet:false, hiddenAt:0, buildAt:0, newBuild:'' };
   var AREAS = [
     { id:'hs',       fn:'hsRefresh',       apply:applyHs },
     { id:'contacts', fn:'contactsRefresh', apply:applyContacts }
@@ -3986,6 +3999,7 @@ function hpReelStart(){
   /* Note when the user's own actions are running, so older data never overwrites them */
   var realCall = call;
   call = function(fn, args, ok, fail){
+    if (L.quiet) return realCall(fn, args, ok, fail);   // a full refresh: not the user's own change
     var done = false;
     function end(){ if (!done) { done = true; L.pending--; } }
     L.pending++; L.gen++;
@@ -4010,13 +4024,23 @@ function hpReelStart(){
     b.innerHTML = '<span class="dot"></span><span id="liveText"></span><button type="button" id="liveBtn">Refresh</button>';
     document.body.appendChild(b);
     L.bar = b; L.text = $('liveText'); L.btn = $('liveBtn');
-    L.btn.onclick = function(){ L.force = true; tick(); };
+    L.btn.onclick = function(){
+      if (L.newBuild) { reloadPage(); return; }
+      L.force = true; tick();
+    };
     L.checked = Date.now();
     status();
     setInterval(status, 20000);
     document.addEventListener('visibilitychange', function(){
       clearTimeout(L.timer);
-      if (document.hidden) return;
+      if (document.hidden) { L.hiddenAt = Date.now(); return; }
+      var away = L.hiddenAt && Date.now() - L.hiddenAt > RESUME_MS;
+      L.hiddenAt = 0;
+      if (away) {
+        // back after a while: a new version loads now if nothing is open, otherwise read everything again
+        checkBuild(true, function(){ if (!L.newBuild || !reloadIfIdle()) { L.force = true; tick(); } });
+        return;
+      }
       if (Date.now() - L.checked > 10000) tick(); else schedule();
     });
     schedule(10000);
@@ -4034,6 +4058,7 @@ function hpReelStart(){
     var busy = L.checking && L.force || L.fetching > 0, off = L.fails >= 2, mins = Math.floor((Date.now() - L.checked) / 60000);
     L.bar.classList.toggle('off', off);
     L.btn.disabled = busy;
+    if (L.newBuild && !off) { L.bar.classList.add('new'); L.btn.disabled = false; L.btn.textContent = 'Reload'; L.text.textContent = 'A new version of the Hub is ready'; return; }
     L.text.textContent = off ? 'Reconnecting…' : busy ? 'Updating…' : mins < 1 ? 'Updated just now' : 'Updated ' + mins + ' min ago';
   }
 
@@ -4052,12 +4077,53 @@ function hpReelStart(){
         L.seen[a.id] = stamp; L.again[a.id] = fresh;
         if (need) fetchArea(a);
       });
+      if (force) everything();
+      checkBuild(force);
       buildPack(r);
       flushPanels(); status(); schedule();
     }, function(){
       L.checking = false; L.force = false; L.fails++;
       status(); schedule();
     });
+  }
+
+  /* Refresh: read again every section that's been opened (H&S and Clients are done above). */
+  function everything(){
+    L.quiet = true;
+    try {
+      if (typeof J !== 'undefined' && J.data && typeof jobsLoad === 'function') jobsLoad();
+      if (typeof PR !== 'undefined' && (PR.data || PR.error) && typeof projLoad === 'function') projLoad();
+      if (typeof HP_LIVE !== 'undefined' && (HP_LIVE.data || HP_LIVE.error) && typeof hpLiveLoad === 'function') hpLiveLoad(true);
+      if (typeof T !== 'undefined' && T.loaded && typeof staffFetch === 'function') staffFetch();
+      if (typeof P !== 'undefined' && P.loaded && typeof pipeFetch === 'function') pipeFetch();
+      if (typeof E !== 'undefined' && (E.data || E.error) && typeof emailLoad === 'function') emailLoad();
+      if (typeof EQ !== 'undefined' && (EQ.data || EQ.error) && typeof eqLoad === 'function') eqLoad();
+      if (typeof CAL !== 'undefined' && CAL.soon && typeof calSoonLoad === 'function') calSoonLoad();
+      if (typeof HP !== 'undefined' && HP.extras) { HP.extras = null; if (typeof hpFetchExtras === 'function') hpFetchExtras(); }
+    } catch (e) { if (window.console) console.log(e); }
+    L.quiet = false;
+  }
+
+  /* ---------- new versions of the Hub app ---------- */
+  function checkBuild(now, then){
+    var mine = window.HUB_BUILD;
+    if (!mine || !window.fetch || (!now && Date.now() - L.buildAt < BUILD_EVERY)) { if (then) then(); return; }
+    L.buildAt = Date.now();
+    fetch('version.json?t=' + Date.now(), { cache:'no-store' }).then(function(r){ return r.ok ? r.json() : {}; })
+      .then(function(v){ if (v && v.build && v.build !== mine) { L.newBuild = v.build; status(); } if (then) then(); })
+      .catch(function(){ if (then) then(); });
+  }
+  function reloadPage(){
+    var q = new URLSearchParams(location.search);
+    q.set('v', L.newBuild || String(Date.now()));
+    location.replace(location.pathname + '?' + q.toString() + location.hash);
+  }
+  /* Reloads only when nothing is half done: no form, drawer or save running. */
+  function reloadIfIdle(){
+    var open = modalOpen() || L.pending > 0 || !!document.querySelector('.open[id$="drawer"]');
+    if (open) return false;
+    reloadPage();
+    return true;
   }
 
   /* A RAMS pack has been waiting over 20 seconds: build it from here rather than wait for the
