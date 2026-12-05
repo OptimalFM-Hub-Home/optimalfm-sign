@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-12-05T17:11:27.397Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-12-05T17:39:01.388Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hub TEST">
 <meta name="theme-color" content="#8a5a00">
-<script>window.HUB_BUILD = 'e2d47c274774';</script>
+<script>window.HUB_BUILD = '7dce828d954f';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2142,12 +2142,24 @@ STAFF_ICONS.starter = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
   }};
 })();
 
+(function(){
+  var p = VIEWS.staffp;
+  if (!p) return;
+  var enter = p.enter, draw = p.render;
+  p.enter = function(o){ if (enter) enter(o); if (roleIn('staff') === 'Admin' && !NS.data && !NS.loading) nsLoad(); };
+  p.render = function(){
+    var h = draw.apply(this, arguments);
+    var s = NS.data && T.open && NS.data.list.filter(function(x){ return x.staffId === T.open && x.pdf; })[0];
+    return s ? h.replace('<div class="btns">', '<div class="btns"><button class="btn ghost xs" onclick="nsPdf(\'' + esc(s.id) + '\')">Start pack</button>') : h;
+  };
+})();
+
 function nsLoad(msg){
   NS.loading = true;
   call('startersData', [], function(x){ NS.data = x; NS.error = ''; NS.loading = false; nsRedraw(); if (msg) toast(msg); },
     function(e){ NS.error = e.message || String(e); NS.loading = false; nsRedraw(); });
 }
-function nsRedraw(){ if (S.view === 'starters') render(); if (NS.open && $('sdrawer') && $('sdrawer').classList.contains('open') && $('nsDrawer')) nsShow(NS.open); }
+function nsRedraw(){ if (S.view === 'starters' || S.view === 'staffp') render(); if (NS.open && $('sdrawer') && $('sdrawer').classList.contains('open') && $('nsDrawer')) nsShow(NS.open); }
 function nsFind(id){ return NS.data && NS.data.list.filter(function(s){ return s.id === id; })[0]; }
 function nsName(s){ return s.first + ' ' + s.surname; }
 function nsWhen(iso){ return iso ? new Date(iso).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) + ' ' + new Date(iso).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }) : ''; }
@@ -2198,14 +2210,15 @@ VIEWS.starters = {
 
 /* ---------- add / edit ---------- */
 function nsEdit(id){
-  var s = id ? nsFind(id) : { first:'', surname:'', phone:'', email:'', position:'', rate:'', start:'', docs:NS.data.order.slice(1) };
+  var s = id ? nsFind(id) : { first:'', surname:'', phone:'', email:'', position:'', department:'', rate:'', start:'', docs:NS.data.order.slice(1) };
   var f = function(label, key, type, ph){ return '<div class="field"><label>' + label + '</label><input type="' + (type || 'text') + '" id="ns_' + key + '" value="' + esc(s[key] || '') + '" placeholder="' + esc(ph || '') + '"></div>'; };
   var roles = (typeof T !== 'undefined' && T.roles) || [];
   openStaffDrawer(staffHead(id ? 'Change details' : 'New starter', id ? nsName(s) : 'They get a personal link to fill in and sign their start forms') + '<div class="db">' +
     '<div class="sgrid">' + f('First name', 'first') + f('Surname', 'surname') + '</div>' +
     '<div class="sgrid">' + f('Mobile (for WhatsApp)', 'phone', 'tel', 'e.g. 07700 900123') + f('Email', 'email', 'email') + '</div>' +
     '<h3 style="margin:16px 0 8px">For office use</h3>' +
-    '<div class="field"><label>Position</label><input type="text" id="ns_position" list="nsroles" value="' + esc(s.position) + '" placeholder="e.g. Operative"><datalist id="nsroles">' + roles.map(function(r){ return '<option value="' + esc(r) + '">'; }).join('') + '</datalist></div>' +
+    '<div class="sgrid"><div class="field"><label>Position</label><input type="text" id="ns_position" list="nsroles" value="' + esc(s.position) + '" placeholder="e.g. Operative"><datalist id="nsroles">' + roles.map(function(r){ return '<option value="' + esc(r) + '">'; }).join('') + '</datalist></div>' +
+    '<div class="field"><label>Department</label><input type="text" id="ns_department" list="nsdepts" value="' + esc(s.department || '') + '" placeholder="e.g. IP/KC"><datalist id="nsdepts">' + (NS.data.departments || []).map(function(r){ return '<option value="' + esc(r) + '">'; }).join('') + '</datalist></div></div>' +
     '<div class="sgrid">' + f('Rate of pay (£ per hour)', 'rate', 'text', 'e.g. 12.60') + f('Start date', 'start', 'date') + '</div>' +
     '<h3 style="margin:16px 0 4px">Documents to fill in</h3><div class="small muted" style="margin-bottom:6px">The Starter Form is always included.</div><div class="ns-docs">' +
     NS.data.order.slice(1).map(function(k){ return '<label><input type="checkbox" data-doc="' + k + '"' + (s.docs.indexOf(k) > -1 ? ' checked' : '') + '> ' + esc(NS.data.titles[k]) + '</label>'; }).join('') + '</div>' +
@@ -2215,7 +2228,7 @@ function nsEdit(id){
     var v = function(k){ return $('ns_' + k).value; };
     var docs = Array.prototype.filter.call(document.querySelectorAll('[data-doc]'), function(c){ return c.checked; }).map(function(c){ return c.getAttribute('data-doc'); });
     staffBusy('nsgo', 'Saving…');
-    call('starterSave', [id, { first:v('first'), surname:v('surname'), phone:v('phone'), email:v('email'), position:v('position'), rate:v('rate'), start:v('start'), docs:docs }], function(x){
+    call('starterSave', [id, { first:v('first'), surname:v('surname'), phone:v('phone'), email:v('email'), position:v('position'), department:v('department'), rate:v('rate'), start:v('start'), docs:docs }], function(x){
       NS.data = x; render(); nsShow(x.savedId); toast(id ? 'Saved' : 'Added. Now send them the link');
     }, function(e){ staffBusy('nsgo'); var er = $('nserr'); er.textContent = e.message; er.classList.remove('hide'); });
   };
@@ -2254,7 +2267,7 @@ function nsShow(id){
       '<div id="nsAns"></div></div>';
   }
 
-  h += '<div class="card"><h3>Details</h3><div class="kv">' + kv('Mobile', esc(s.phone)) + kv('Email', esc(s.email)) + kv('Position', esc(s.position)) +
+  h += '<div class="card"><h3>Details</h3><div class="kv">' + kv('Mobile', esc(s.phone)) + kv('Email', esc(s.email)) + kv('Position', esc(s.position)) + kv('Department', esc(s.department)) +
     kv('Rate of pay', s.rate ? '£' + esc(s.rate) + ' per hour' : '') + kv('Start date', s.start ? esc(staffDay(s.start)) : '') +
     kv('Documents', esc(s.docs.map(function(k){ return NS.data.titles[k]; }).join(', '))) + '</div>' +
     '<ul class="ns-steps">' + steps.map(function(p){ return '<li class="' + (p[1] ? 'on' : '') + '">' + esc(p[0]) + (p[1] && p[1] !== 'x' ? ' · ' + esc(nsWhen(p[1])) : '') + '</li>'; }).join('') + '</ul></div>';
