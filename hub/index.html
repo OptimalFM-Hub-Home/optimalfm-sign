@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-12-05T13:50:19.234Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2026-12-05T14:36:14.309Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OptimalFM Hub">
 <meta name="theme-color" content="#313F7A">
-<script>window.HUB_BUILD = '824b40557874';</script>
+<script>window.HUB_BUILD = '6995f696e3b2';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -830,7 +830,7 @@ function hsLoad(x){
   if (!x) return;
   if (x.error) { H.error = x.error; return; }
   H.error = '';
-  ['ready','jobs','team','library','assessors','certs','problems','signingReady'].forEach(function(k){ H[k] = x[k]; });
+  ['ready','jobs','team','library','assessors','certs','problems','signingReady','projects'].forEach(function(k){ H[k] = x[k]; });
 }
 function hsAdmin(){ return roleIn('hs') === 'Admin'; }
 function hsJob(id){ for (var i = 0; i < H.jobs.length; i++) if (H.jobs[i].id === id) return H.jobs[i]; return null; }
@@ -927,8 +927,8 @@ function drawJob(){
     (j.clientPdf ? '<button class="btn xs ghost" onclick="viewPdf(\'' + j.clientPdf + '\',\'' + esc(j.name).replace(/'/g,'') + ' – Client RAMS\')">View Client RAMS</button>' : '') +
     (j.signedPdf ? '<button class="btn xs ghost" onclick="viewPdf(\'' + j.signedPdf + '\',\'' + esc(j.name).replace(/'/g,'') + ' – Signed RAMS\')">View Signed RAMS</button>' : '') +
     '<button class="btn xs teal" onclick="emailClient()">Email Client RAMS</button>' +
-    (S.user.owner && j.folder ? '<a class="btn xs ghost" target="_blank" href="https://drive.google.com/drive/folders/' + esc(j.folder) + '">Open folder</a>' : '') +
-    '</div>' + packStatus(j) + '<div class="small muted" style="margin-top:8px">' + (j.clientEmailedAt ? 'Client RAMS emailed to ' + esc(j.clientEmailedTo) + ' on ' + hsWhen(j.clientEmailedAt) + '. ' : '') +
+    ((S.user.owner || j.projectPath) && j.folder ? '<a class="btn xs ghost" target="_blank" href="https://drive.google.com/drive/folders/' + esc(j.folder) + '">Open folder</a>' : '') +
+    '</div>' + (j.projectPath ? '<div class="small muted" style="margin-top:8px">Saved in: ' + esc(j.projectPath) + '</div>' : '') + packStatus(j) + '<div class="small muted" style="margin-top:8px">' + (j.clientEmailedAt ? 'Client RAMS emailed to ' + esc(j.clientEmailedTo) + ' on ' + hsWhen(j.clientEmailedAt) + '. ' : '') +
     '<button class="link small" onclick="rebuildClient()">Rebuild PDFs</button></div></div>';
 
   var ops = '<div class="sec"><h4>Operatives <span class="sp"></span>' +
@@ -1096,7 +1096,7 @@ function blankForm(){
   var d = new Date(), pad = function(n){ return ('0' + n).slice(-2); };
   return { name:'', client:'', site:'', date: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()),
     assessor: H.assessors.indexOf(personName(S.user.email)) > -1 ? personName(S.user.email) : (H.assessors[0] || ''),
-    supervisor:'', certs:[], templateId:'', emailNow:true };
+    supervisor:'', certs:[], templateId:'', emailNow:true, project:'', projNew:'' };
 }
 function editJob(){
   var j = hsJob(H.open);
@@ -1106,7 +1106,7 @@ function editJob(){
   closeJob(); go('ramsnew', { keep:true });
 }
 VIEWS.ramsnew = {
-  enter: function(o){ if (!o.keep) { H.edit = null; H.form = blankForm(); H.pick.ras = []; H.pick.coshh = []; H.pick.ops = []; H.pick.opsNew = []; } },
+  enter: function(o){ if (!o.keep) { HP_PROJ.manual = false; HP_PROJ.data = null; HP_PROJ.forClient = null; H.edit = null; H.form = blankForm(); H.pick.ras = []; H.pick.coshh = []; H.pick.ops = []; H.pick.opsNew = []; } },
   render: function(){
     if (!H.form) { H.form = blankForm(); H.pick.ras = []; H.pick.coshh = []; H.pick.ops = []; H.pick.opsNew = []; }
     var f = H.form, editing = !!H.edit;
@@ -1115,6 +1115,7 @@ VIEWS.ramsnew = {
     var coshh = H.library.filter(function(d){ return d.type === 'COSHH'; }).map(function(d){ return d.name; });
     var active = H.team.filter(function(t){ return t.active; });
     var companies = (typeof C !== 'undefined') ? Object.keys(cCompanies(C.list)).filter(function(c){ return c !== '(No company)'; }).sort() : [];
+    if (!editing && H.projects && HP_PROJ.clients) companies = HP_PROJ.clients.concat(companies.filter(function(c){ return HP_PROJ.clients.indexOf(c) < 0; }));
     var assessors = H.assessors.slice(); if (f.assessor && assessors.indexOf(f.assessor) < 0) assessors.push(f.assessor);
     function inp(k, label, ph, extra){ return '<div class="field"><label>' + label + '</label><input type="text" data-f="' + k + '" value="' + esc(f[k]) + '" placeholder="' + esc(ph || '') + '"' + (extra || '') + '></div>'; }
     return '<h1>' + (editing ? 'Edit RAMS' : 'Create RAMS') + '</h1><p class="sub">' + (editing ? 'Changes rebuild the Client RAMS PDF.' : 'Creates the job folder, the Client RAMS PDF and a personal signing link for each operative.') + '</p>' + hsSetupNotice() +
@@ -1123,7 +1124,8 @@ VIEWS.ramsnew = {
         '<div class="field"><label>Job date</label><input type="date" data-f="date" value="' + esc(f.date) + '"></div>' +
         inp('client', 'Client *', 'e.g. Kier', ' list="hsCo"') + '<datalist id="hsCo">' + companies.map(function(c){ return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>' +
         inp('site', 'Site *', 'e.g. Glasgow, Cabin 2') +
-      '</div><div class="small muted">The job name is used for the folder and the PDFs. It must be different from other RAMS.</div></div>' +
+      '</div>' + (!editing && H.projects ? '<div id="hsProj">' + projBox() + '</div>' : '') +
+      '<div class="small muted">The job name is used for the folder and the PDFs. It must be different from other RAMS.</div></div>' +
       '<div class="card fcard"><h3>People</h3><div class="fgrid">' +
         '<div class="field"><label>Assessor</label><select data-f="assessor">' + assessors.map(function(a){ return '<option' + (f.assessor === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select></div>' +
         '<div class="field"><label>Supervisor</label><select data-f="supervisor"><option value="">(Choose)</option>' + active.concat(f.supervisor && !active.some(function(t){ return t.name === f.supervisor; }) ? [{ name:f.supervisor }] : []).map(function(t){ return '<option' + (f.supervisor === t.name ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></div>' +
@@ -1145,13 +1147,78 @@ VIEWS.ramsnew = {
     if ($('emailNow')) $('emailNow').onchange = function(e){ H.form.emailNow = e.target.checked; };
     $('fcancel').onclick = function(){ var id = H.edit; H.form = null; H.edit = null; go('rams'); if (id) openJob(id); };
     $('fgo').onclick = submitForm;
+    if (!H.edit && H.projects) {
+      var cl = document.querySelector('[data-f="client"]'), nm = document.querySelector('[data-f="name"]');
+      cl.addEventListener('input', function(){ clearTimeout(HP_PROJ.t); HP_PROJ.t = setTimeout(projFetch, 450); });
+      nm.addEventListener('input', function(){ clearTimeout(HP_PROJ.t2); HP_PROJ.t2 = setTimeout(drawProj, 300); });
+      if (!HP_PROJ.clients || (H.form.client.trim() && HP_PROJ.forClient !== H.form.client.trim())) projFetch(); else bindProj();
+    }
   }
 };
+
+/* ---------- where the RAMS folder goes: the client's project folder on the shared drive ---------- */
+var HP_PROJ = { clients:null, data:null, forClient:null, loading:false, manual:false, t:null, t2:null };
+function projNorm(s){ return String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim(); }
+function projFolderName(n){ return String(n || '').replace(/[\\/:*?"<>|#%]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s/g, '_'); }
+function projFetch(){
+  var client = (H.form && H.form.client || '').trim();
+  HP_PROJ.loading = true; HP_PROJ.forClient = client; drawProj();
+  hsCall('hsProjectFolders', [client], function(x){
+    if (HP_PROJ.forClient !== client) return;   // typed on meanwhile
+    HP_PROJ.loading = false; HP_PROJ.data = x || {}; if (x && x.clients) HP_PROJ.clients = x.clients;
+    var dl = $('hsCo'); if (dl && HP_PROJ.clients) dl.innerHTML = HP_PROJ.clients.map(function(c){ return '<option value="' + esc(c) + '">'; }).join('');
+    drawProj();
+  }, function(e){ HP_PROJ.loading = false; HP_PROJ.data = { error: e.message || String(e) }; drawProj(); });
+}
+/** The project the job name points at: "BAM Madras College" with client BAM → "Madras College". */
+function projGuess(){
+  var f = H.form, d = HP_PROJ.data || {}, name = projNorm(f.name), cl = projNorm(d.client || f.client);
+  var rest = cl && name.indexOf(cl + ' ') === 0 ? name.slice(cl.length + 1) : name;
+  var best = null;
+  (d.projects || []).forEach(function(p){
+    var n = projNorm(p.name); if (!n) return;
+    var score = n === rest ? 1000 : (rest.indexOf(n) > -1 || n.indexOf(rest) > -1) && rest ? n.length : 0;
+    if (score && (!best || score > best.score)) best = { p:p, score:score };
+  });
+  var words = f.name.trim().split(/\s+/), cw = (d.client || f.client).trim().split(/\s+/).length;
+  var restRaw = cl && name.indexOf(cl + ' ') === 0 ? words.slice(cw).join(' ') : f.name.trim();
+  return { match: best && best.p, rest: restRaw };
+}
+function projBox(){
+  var f = H.form, d = HP_PROJ.data;
+  var head = '<div class="field" style="margin-top:12px"><label>Project folder *</label>';
+  if (!f.client.trim()) return head + '<div class="small muted">Enter the client to find its project folder on the shared drive.</div></div>';
+  if (HP_PROJ.loading || !d || HP_PROJ.forClient !== f.client.trim()) return head + '<div class="small muted">Looking for ' + esc(f.client.trim()) + '\'s project folders…</div></div>';
+  if (d.error) return head + '<div class="error">' + esc(d.error) + '</div></div>';
+  if (!HP_PROJ.manual) {
+    var g = projGuess();
+    if (g.match) { f.project = g.match.id; } else { f.project = '__new__'; f.projNew = g.rest; }
+  }
+  var opts = (d.projects || []).map(function(p){ return '<option value="' + esc(p.id) + '"' + (f.project === p.id ? ' selected' : '') + '>' + esc(p.path) + '</option>'; }).join('');
+  var isNew = f.project === '__new__' || !f.project;
+  var sel = '<select id="projSel">' + opts + '<option value="__new__"' + (isNew ? ' selected' : '') + '>+ New project folder…</option></select>';
+  var newIn = isNew ? '<input type="text" id="projNew" style="margin-top:8px" placeholder="New project folder name, e.g. Madras College" value="' + esc(f.projNew) + '">' : '';
+  var year = String(new Date().getFullYear()), useYear = (d.years || []).indexOf(year) > -1;
+  var proj = isNew ? (useYear ? year + ' › ' : '') + esc(f.projNew.trim() || '…') + ' <b>(new)</b>' : esc(((d.projects || []).filter(function(p){ return p.id === f.project; })[0] || {}).path || '');
+  var where = esc(d.root || 'Shared drive') + ' › ' + esc(d.client || f.client.trim()) + (d.client ? '' : ' <b>(new client folder)</b>') + ' › ' + proj + ' › ' + esc(projFolderName(f.name) || '…');
+  return head + sel + newIn + '<div class="small muted" style="margin-top:8px">Saves to: ' + where + '</div></div>';
+}
+function drawProj(){ var b = $('hsProj'); if (!b || !H.form) return; b.innerHTML = projBox(); bindProj(); }
+function bindProj(){
+  var s = $('projSel'), n = $('projNew');
+  if (s) s.onchange = function(){ HP_PROJ.manual = true; H.form.project = s.value; if (s.value === '__new__' && !H.form.projNew) H.form.projNew = projGuess().rest; drawProj(); };
+  if (n) n.oninput = function(){ HP_PROJ.manual = true; H.form.projNew = n.value; var w = document.querySelector('#hsProj .small.muted'); if (w) { var pos = n.selectionStart; drawProj(); var m = $('projNew'); if (m) { m.focus(); m.setSelectionRange(pos, pos); } } };
+}
 function submitForm(){
   var f = H.form, b = $('fgo');
   var payload = { name:f.name, client:f.client, site:f.site, date:f.date, assessor:f.assessor, supervisor:f.supervisor, certs:f.certs, templateId:f.templateId, ras:H.pick.ras, coshh:H.pick.coshh };
   var missing = [];
   if (!f.name.trim()) missing.push('job name'); if (!f.client.trim()) missing.push('client'); if (!f.site.trim()) missing.push('site'); if (!f.templateId) missing.push('method statement');
+  if (!H.edit && H.projects) {
+    if (f.project && f.project !== '__new__') payload.project = { id:f.project };
+    else if (f.projNew && f.projNew.trim()) payload.project = { name:f.projNew.trim() };
+    else missing.push('project folder');
+  }
   if (missing.length) { $('ferr').innerHTML = '<div class="error">Please add the ' + missing.join(', ') + '.</div>'; return; }
   $('ferr').innerHTML = '';
   b.disabled = true;
