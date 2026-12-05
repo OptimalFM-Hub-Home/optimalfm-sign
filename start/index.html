@@ -202,12 +202,13 @@ function buildSteps(){
         '<li>Your passport or driving licence, and proof of address (a bill from the last 90 days) to photograph</li><li>Any cards or tickets you have, like CSCS, IPAF or PASMA</li></ul></div>' +
         '<p class="small muted">At the end you\'ll read and sign: ' + esc(X.docs.map(function(d){ return X.texts.titles[d]; }).join(', ')) + '.</p>';
     } },
-    { key:'about', title:'Your details', need:['dob','ni','email','address','postcode','mobile'], draw:function(){
+    { key:'about', title:'Your details', need:['dob','ni','marital','email','address','postcode','mobile'], draw:function(){
       return '<h1>Your details</h1><div class="card"><div class="row2"><div class="field"><label>First name</label><input type="text" value="' + esc(X.first) + '" disabled></div>' +
         '<div class="field"><label>Surname</label><input type="text" value="' + esc(X.surname) + '" disabled></div></div>' +
         '<p class="small muted" style="margin-top:-6px">Name wrong? Tell the office.</p>' +
         inp('knownAs', 'Known as (optional)', 'text', { hint:'If you go by a different first name' }) +
         inp('dob', 'Date of birth', 'date') + inp('ni', 'National Insurance number', 'text', { ph:'e.g. QQ 12 34 56 C', caps:true, max:16, hint:'If you\'ve applied for one but don\'t have it yet, type "Applied for"' }) +
+        opts('marital', 'Marital status', [['Single','Single'],['Married','Married'],['Civil partnership','Civil partnership'],['Separated','Separated'],['Divorced','Divorced'],['Widowed','Widowed'],['Prefer not to say','Prefer not to say']]) +
         inp('email', 'Email address', 'email', { ac:'email' }) + inp('address', 'Home address', 'area', { ph:'House number, street, town' }) +
         inp('postcode', 'Postcode', 'text', { caps:true, max:10, ac:'postal-code' }) +
         '<div class="row2">' + inp('mobile', 'Mobile', 'tel', { ac:'tel', mode:'tel' }) + inp('homePhone', 'Home phone (optional)', 'tel', { mode:'tel' }) + '</div></div>';
@@ -268,10 +269,10 @@ function buildSteps(){
     return '<h1>Working Time: 48 hour opt-out</h1><div class="card">' + t.optout.map(function(p){ return '<p>' + esc(p) + '</p>'; }).join('') + '<p class="small muted">' + esc(t.optoutFrom) + '</p></div>' +
       opts('optout', 'Your choice', [['yes','I opt out', t.optoutYes], ['no','I don\'t opt out', t.optoutNo]]);
   } });
-  if (has('handbook')) STEPS.push({ key:'handbook', title:'Staff Handbook', need:['agreeHandbook'], draw:function(){
+  if (has('handbook')) STEPS.push({ key:'handbook', title:'Policies and Procedures', need:['agreeHandbook'], draw:function(){
     var t = X.texts;
-    return '<h1>Staff Handbook</h1>' + (t.handbookUrl ? '<p><a href="' + esc(t.handbookUrl) + '" target="_blank" rel="noopener"><b>Open the Staff Handbook</b></a> and read it, then confirm below.</p>'
-      : '<div class="note">Ask the office for a copy of the Staff Handbook if you haven\'t had one.</div>') +
+    return '<h1>Company Policies and Procedures</h1>' + (t.handbookUrl ? '<p><a href="' + esc(t.handbookUrl) + '" target="_blank" rel="noopener"><b>Open the Company Policies and Procedures</b></a> and read it, then confirm below.</p>'
+      : '<div class="note">Ask the office for a copy of the Company Policies and Procedures if you haven\'t had one.</div>') +
       '<div class="card">' + t.handbook.map(function(p){ return '<p>' + esc(p) + '</p>'; }).join('') + '</div>' + tick('agreeHandbook', 'I confirm the above.');
   } });
   if (has('induction')) STEPS.push({ key:'induction', title:'Induction', need:['induction'], draw:function(){
