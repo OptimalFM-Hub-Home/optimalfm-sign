@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-12-05T14:57:13.575Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2026-12-05T16:15:07.975Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OptimalFM Hub">
 <meta name="theme-color" content="#313F7A">
-<script>window.HUB_BUILD = 'cc92b771e768';</script>
+<script>window.HUB_BUILD = '6fb4e6b65545';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -928,7 +928,7 @@ function drawJob(){
     (j.signedPdf ? '<button class="btn xs ghost" onclick="viewPdf(\'' + j.signedPdf + '\',\'' + esc(j.name).replace(/'/g,'') + ' – Signed RAMS\')">View Signed RAMS</button>' : '') +
     '<button class="btn xs teal" onclick="emailClient()">Email Client RAMS</button>' +
     ((S.user.owner || j.projectPath) && j.folder ? '<a class="btn xs ghost" target="_blank" href="https://drive.google.com/drive/folders/' + esc(j.folder) + '">Open folder</a>' : '') +
-    '</div>' + (j.projectPath ? '<div class="small muted" style="margin-top:8px">Saved in: ' + esc(j.projectPath) + '</div>' : '') + packStatus(j) + '<div class="small muted" style="margin-top:8px">' + (j.clientEmailedAt ? 'Client RAMS emailed to ' + esc(j.clientEmailedTo) + ' on ' + hsWhen(j.clientEmailedAt) + '. ' : '') +
+    '</div>' + (j.projectPath ? '<div class="small muted" style="margin-top:8px">Saved in: ' + esc(j.projectPath) + '</div>' : '') + ramsPlannerJobs(j) + packStatus(j) + '<div class="small muted" style="margin-top:8px">' + (j.clientEmailedAt ? 'Client RAMS emailed to ' + esc(j.clientEmailedTo) + ' on ' + hsWhen(j.clientEmailedAt) + '. ' : '') +
     '<button class="link small" onclick="rebuildClient()">Rebuild PDFs</button></div></div>';
 
   var ops = '<div class="sec"><h4>Operatives <span class="sp"></span>' +
@@ -1106,7 +1106,7 @@ function editJob(){
   closeJob(); go('ramsnew', { keep:true });
 }
 VIEWS.ramsnew = {
-  enter: function(o){ if (!o.keep) { HP_PROJ.manual = false; HP_PROJ.divManual = false; HP_PROJ.data = null; HP_PROJ.forClient = null; H.edit = null; H.form = blankForm(); H.pick.ras = []; H.pick.coshh = []; H.pick.ops = []; H.pick.opsNew = []; } },
+  enter: function(o){ if (!o.keep) { HP_PROJ.manual = false; HP_PROJ.divManual = false; HP_PROJ.data = null; HP_PROJ.forClient = null; H.edit = null; H.form = blankForm(); H.pick.ras = []; H.pick.coshh = []; H.pick.ops = []; H.pick.opsNew = []; H.linkTo = null; if (o.pre) ramsPrefill(o.pre); } },
   render: function(){
     if (!H.form) { H.form = blankForm(); H.pick.ras = []; H.pick.coshh = []; H.pick.ops = []; H.pick.opsNew = []; }
     var f = H.form, editing = !!H.edit;
@@ -1119,6 +1119,7 @@ VIEWS.ramsnew = {
     var assessors = H.assessors.slice(); if (f.assessor && assessors.indexOf(f.assessor) < 0) assessors.push(f.assessor);
     function inp(k, label, ph, extra){ return '<div class="field"><label>' + label + '</label><input type="text" data-f="' + k + '" value="' + esc(f[k]) + '" placeholder="' + esc(ph || '') + '"' + (extra || '') + '></div>'; }
     return '<h1>' + (editing ? 'Edit RAMS' : 'Create RAMS') + '</h1><p class="sub">' + (editing ? 'Changes rebuild the Client RAMS PDF.' : 'Creates the job folder, the Client RAMS PDF and a personal signing link for each operative.') + '</p>' + hsSetupNotice() +
+      (!editing && H.linkTo ? '<div class="notice">Filled in from the planner job <b>' + esc(H.linkTo.name) + '</b>. The RAMS will be linked to that job when you create it.</div>' : '') +
       '<div class="card fcard"><h3>Job</h3><div class="fgrid">' +
         inp('name', 'Job name *', 'e.g. Kier Glasgow Welfare') +
         '<div class="field"><label>Job date</label><input type="date" data-f="date" value="' + esc(f.date) + '"></div>' +
@@ -1243,11 +1244,36 @@ function submitForm(){
     b.textContent = 'Creating the folder and PDF… (this can take up to a minute)';
     hsCall('hsCreateJob', [payload], function(r){
       H.form = null; hsLoad(r.data); go('rams'); openJob(r.id);
+      if (H.linkTo) ramsLinkBack(H.linkTo, r.id);
       var m = 'RAMS created';
       if (r.emailed) { if (r.emailed.sent.length) m += '. Links emailed to ' + r.emailed.sent.length; if (r.emailed.noEmail.length) m += '. Send the others by WhatsApp or text'; }
       toast(m);
     }, function(e){ b.disabled = false; b.textContent = 'Create RAMS'; $('ferr').innerHTML = '<div class="error">' + esc(e.message) + '</div>'; });
   }
+}
+
+/* A RAMS started from a planner job (Jobs › job › + Create RAMS): pre = { jobId, name, client, site, date, crew:[staffId] } */
+function ramsPrefill(pre){
+  var f = H.form;
+  f.name = pre.name || ''; f.client = pre.client || ''; f.site = pre.site || '';
+  if (pre.date) f.date = pre.date;
+  H.pick.ops = (pre.crew || []).map(function(id){ return H.team.filter(function(t){ return t.active && t.staffId && t.staffId === id; })[0]; })
+    .filter(Boolean).map(function(t){ return t.name; }).filter(function(n, i, a){ return a.indexOf(n) === i; });
+  H.linkTo = { id:pre.jobId, name:pre.name };
+}
+/** The planner jobs this RAMS is linked to (when the Jobs data is loaded). */
+function ramsPlannerJobs(r){
+  if (typeof J === 'undefined' || !J.data) return '';
+  var js = J.data.jobs.filter(function(o){ return (o.rams || []).indexOf(r.id) > -1; });
+  return js.length ? '<div class="small muted" style="margin-top:8px">Planner job: ' + js.map(function(o){
+    return '<a href="#" onclick="closeJob();go(\'job\',{id:\'' + esc(o.id) + '\'});return false">' + esc(o.name) + '</a>'; }).join(', ') + '</div>' : '';
+}
+function ramsLinkBack(job, ramsId){
+  H.linkTo = null;
+  var j = typeof jobFind === 'function' ? jobFind(job.id) : null;
+  var ids = (j ? j.rams : []).concat([ramsId]);
+  call('jobLinkRams', [job.id, ids], function(x){ if (typeof J !== 'undefined') J.data = x; toast('RAMS created and linked to ' + job.name); },
+    function(e){ toast('RAMS created, but not linked to the job: ' + (e.message || e)); });
 }
 
 /* ---------- library ---------- */
@@ -2832,7 +2858,7 @@ VIEWS.jobs = {
       '<div class="card jlist" style="padding:0">' + (list.length ? list.map(function(j){
         var on = j.from <= today && j.to >= today;
         return '<div class="jr" onclick="go(\'job\',{id:\'' + esc(j.id) + '\'})"><div style="flex:1;min-width:0"><div class="jn">' + esc(j.name) + '</div>' +
-          '<div class="small muted">' + esc([j.client, j.postcode].filter(Boolean).join(' · ')) + '</div></div>' +
+          '<div class="small muted">' + esc([j.client, j.postcode].filter(Boolean).join(' · ')) + (j.rams && j.rams.length ? ' · <span style="color:var(--teal-dark)">RAMS ✓</span>' : '') + '</div></div>' +
           '<span class="badge b-' + esc(j.type) + '">' + esc(j.type) + '</span>' +
           '<div class="small" style="text-align:right;min-width:150px">' + esc(jobRange(j.from, j.to)) + '<div class="muted">' + (on ? 'On now · ' : '') + j.crew.length + (j.crew.length === 1 ? ' operative' : ' operatives') + '</div></div></div>';
       }).join('') : '<div class="empty" style="padding:20px">No jobs here yet.' + (x.admin ? ' Use <b>+ Create job</b>.' : '') + '</div>') + '</div>';
@@ -2879,9 +2905,92 @@ VIEWS.job = {
       (x.admin ? '<button class="btn teal xs" onclick="go(\'jobpickup\',{id:\'' + esc(j.id) + '\'})">Pickups &amp; messages</button>' +
         '<button class="btn xs" onclick="jobEdit(\'' + esc(j.id) + '\')">Edit</button><button class="btn danger xs" onclick="jobDel()">Delete</button>' : '') + '</div></div>' +
       '<div class="warn hide" id="jsheet" style="margin-top:12px"></div></div>' +
-      '<div class="grid two">' + details + '<div></div></div>' + crew + (typeof eqJobCard === 'function' ? eqJobCard(j) : '');
+      '<div class="grid two">' + details + jobRamsCard(j) + '</div>' + crew + (typeof eqJobCard === 'function' ? eqJobCard(j) : '');
   }
 };
+
+/* ---------- RAMS for a job (the H&S RAMS, linked by Planner Admins) ---------- */
+function jobHasHs(){ return typeof H !== 'undefined' && typeof hsJob === 'function' && roleIn('hs') !== 'None' && !!H.ready; }
+function jobNorm(s){ return String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim(); }
+function jobWords(s, skip){
+  var stop = { the:1, and:1, for:1, ltd:1, limited:1, site:1, job:1, works:1, clean:1, cleaning:1, road:1, street:1 };
+  return jobNorm(s).split(' ').filter(function(w){ return w.length > 2 && !stop[w] && (!skip || skip.indexOf(w) < 0); });
+}
+/** How well a RAMS matches a job: same client, words shared by the names/sites, same postcode. */
+function jobRamsScore(j, r){
+  var jc = jobNorm(j.client), rc = jobNorm(r.client);
+  var client = !!(jc && rc && (jc === rc || jc.indexOf(rc + ' ') === 0 || rc.indexOf(jc + ' ') === 0));
+  var skip = jobWords(j.client + ' ' + r.client);
+  var a = jobWords(j.name + ' ' + j.address, skip), b = jobWords(r.name + ' ' + r.site, skip);
+  var hit = a.filter(function(w, i){ return a.indexOf(w) === i && b.indexOf(w) > -1; }).length;
+  var pc = j.postcode.replace(/\s/g, '').toUpperCase();
+  var post = pc.length > 4 && r.site.replace(/\s/g, '').toUpperCase().indexOf(pc) > -1;
+  return { client:client, hit:hit, post:post, n:(client ? 3 : 0) + hit * 2 + (post ? 4 : 0) };
+}
+function jobRamsLinkedElsewhere(j, id){ return J.data.jobs.some(function(o){ return o.id !== j.id && o.rams.indexOf(id) > -1; }); }
+function jobRamsSuggest(j){
+  return H.jobs.filter(function(r){ return r.status !== 'Archived' && j.rams.indexOf(r.id) < 0 && !jobRamsLinkedElsewhere(j, r.id); })
+    .map(function(r){ return { r:r, s:jobRamsScore(j, r) }; })
+    .filter(function(x){ return x.s.post || (x.s.client && x.s.hit) || x.s.hit >= 2; })
+    .sort(function(a, b){ return b.s.n - a.s.n; }).slice(0, 3).map(function(x){ return x.r; });
+}
+function jobRamsRow(r, act){
+  return '<div class="li" onclick="openJob(\'' + esc(r.id) + '\')"><div class="av">' + HS_ICONS.doc.replace('<svg', '<svg width="16" height="16"') + '</div>' +
+    '<div style="flex:1;min-width:0"><div class="nm trunc">' + esc(r.name) + '</div><div class="rl trunc">' + esc([r.client, r.site].filter(Boolean).join(' · ')) + '</div>' +
+    '<div style="margin-top:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + hsBadge(r.status) + hsProgHtml(r) + '</div></div>' + (act || '') + '</div>';
+}
+function jobRamsCard(j){
+  var x = J.data, ids = j.rams || [];
+  var h = '<div class="card"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">RAMS<span style="flex:1"></span>';
+  if (!jobHasHs()) return h + '</h3><div class="muted small">' + (ids.length ? ids.length + (ids.length === 1 ? ' RAMS is' : ' RAMS are') + ' linked to this job. You need Health &amp; Safety access to open them.' : 'No RAMS linked to this job.') + '</div></div>';
+  h += (x.admin && H.jobs.length ? '<button class="btn ghost xs" style="white-space:nowrap" onclick="jobRamsPick()">Link a RAMS</button>' : '') +
+    (x.admin ? '<button class="btn teal xs" style="white-space:nowrap" onclick="jobRamsNew()">+ Create RAMS</button>' : '') + '</h3>';
+  var linked = ids.map(hsJob).filter(Boolean);
+  h += linked.length ? '<div class="list">' + linked.map(function(r){
+    return jobRamsRow(r, x.admin ? '<button class="btn ghost xs" title="Unlink from this job (the RAMS is kept)" onclick="event.stopPropagation();jobRamsSet(\'' + esc(r.id) + '\',false)">Unlink</button>' : '');
+  }).join('') + '</div>' : '<div class="muted small">No RAMS linked to this job yet.' + (x.admin ? ' Create one, or link one made already.' : '') + '</div>';
+  if (x.admin) {
+    var sug = jobRamsSuggest(j);
+    if (sug.length) h += '<div class="small muted" style="margin:14px 0 6px">' + (sug.length === 1 ? 'This RAMS looks like it\'s for this job:' : 'These RAMS look like they\'re for this job:') + '</div><div class="list">' +
+      sug.map(function(r){ return jobRamsRow(r, '<button class="btn teal xs" onclick="event.stopPropagation();jobRamsSet(\'' + esc(r.id) + '\',true)">Link</button>'); }).join('') + '</div>';
+  }
+  return h + '</div>';
+}
+function jobRamsSet(id, on, done){
+  var j = jobFind(J.open); if (!j) return;
+  var ids = j.rams.filter(function(r){ return r !== id; }); if (on) ids.push(id);
+  call('jobLinkRams', [j.id, ids], function(x){ J.data = x; render(); if (done) done(); toast(on ? 'RAMS linked' : 'RAMS unlinked'); },
+    function(e){ toast(e.message || String(e)); });
+}
+function jobRamsPick(){
+  var j = jobFind(J.open); if (!j) return;
+  openStaffDrawer(staffHead('Link a RAMS', j.name) +
+    '<div class="db"><div class="search" style="margin-bottom:10px">' + ICONS.search + '<input type="text" id="jrq" placeholder="Search RAMS, client or site…"></div>' +
+    '<label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="jrarch"> Show archived RAMS</label>' +
+    '<div class="list" id="jrlist"></div></div><div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Close</button></div>');
+  function draw(){
+    var q = jobNorm($('jrq').value), arch = $('jrarch').checked;
+    var list = H.jobs.filter(function(r){ return j.rams.indexOf(r.id) < 0 && (arch || r.status !== 'Archived') && (!q || jobNorm([r.name, r.client, r.site].join(' ')).indexOf(q) > -1); })
+      .map(function(r){ return { r:r, s:jobRamsScore(j, r).n }; })
+      .sort(function(a, b){ return b.s - a.s || (b.r.createdAt || '').localeCompare(a.r.createdAt || ''); }).slice(0, 40);
+    $('jrlist').innerHTML = list.length ? list.map(function(x){
+      var r = x.r, other = jobRamsLinkedElsewhere(j, r.id);
+      return '<div class="li" data-r="' + esc(r.id) + '"><div style="flex:1;min-width:0"><div class="nm trunc">' + esc(r.name) + '</div><div class="rl trunc">' + esc([r.client, r.site, r.date ? fmtDate(r.date) : ''].filter(Boolean).join(' · ')) + '</div>' +
+        (other ? '<div class="small muted">Also linked to another job</div>' : '') + '</div>' + hsBadge(r.status) + '<button class="btn teal xs">Link</button></div>';
+    }).join('') : '<div class="muted small">No RAMS match.</div>';
+    Array.prototype.forEach.call(document.querySelectorAll('#jrlist .li'), function(el){
+      el.onclick = function(){ var b = el.querySelector('button'); b.disabled = true; b.textContent = 'Linking…'; jobRamsSet(el.getAttribute('data-r'), true, closeStaffDrawer); };
+    });
+  }
+  $('jrq').oninput = draw; $('jrarch').onchange = draw; draw(); $('jrq').focus();
+}
+/** + Create RAMS: the Create RAMS form, filled in from this job; the new RAMS is linked to the job. */
+function jobRamsNew(){
+  var j = jobFind(J.open); if (!j) return;
+  var today = jobToday();
+  go('ramsnew', { pre:{ jobId:j.id, name:j.name, client:j.client, site:[j.address, j.postcode].filter(Boolean).join(', '),
+    date:j.from > today ? j.from : today, crew:j.crew.map(function(c){ return c.staffId; }) } });
+}
 
 /* ---------- create / edit ---------- */
 /** pre: a new job filled in from a planner project (ProjectsUI), with its source key. */
