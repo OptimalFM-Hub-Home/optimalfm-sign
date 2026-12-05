@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#313F7A">
+<title>OptimalFM – Start forms</title>
+<!-- Built by pages/build.js from pages/start.html. Do not edit here.
+     The new starter's start page: talks to the Hub's start API (Starters.gs); holds no data itself. -->
+<style>
+  :root{--navy:#313F7A;--navy-soft:#e9ecf6;--teal:#1A9C8F;--teal-dark:#127569;--teal-soft:#e3f4f2;--line:#e1e4ea;--muted:#667085;--text:#1d2433;--bad:#B42318}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#f4f6f9;color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+  header{background:var(--navy);color:#fff;padding:14px 18px calc(14px) ;position:sticky;top:0;z-index:5}
+  header .co{font-weight:800;letter-spacing:.02em;font-size:17px}
+  header .co span{color:#7fd6cc}
+  header .bar{height:5px;background:rgba(255,255,255,.2);border-radius:9px;margin-top:10px;overflow:hidden}
+  header .bar i{display:block;height:100%;background:#7fd6cc;width:0;transition:width .3s}
+  header .stp{font-size:12px;opacity:.85;margin-top:6px}
+  main{max-width:640px;margin:0 auto;padding:18px 16px 120px}
+  h1{font-size:22px;color:var(--navy);margin:4px 0 6px}
+  h2{font-size:17px;color:var(--navy);margin:22px 0 8px}
+  p{margin:6px 0 10px}
+  .muted{color:var(--muted)} .small{font-size:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+  .field{margin:0 0 14px}
+  .field label,.q{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
+  .field .hint{font-weight:400;color:var(--muted);font-size:13px;margin:-2px 0 6px}
+  input[type=text],input[type=email],input[type=tel],input[type=date],input[type=number],select,textarea{width:100%;font:inherit;font-size:16px;padding:12px 13px;border:1.5px solid #cfd4dc;border-radius:10px;background:#fff;color:var(--text)}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-soft)}
+  textarea{min-height:84px;resize:vertical}
+  .bad input,.bad select,.bad textarea,.bad .yn{border-color:var(--bad)!important}
+  .bad .err{display:block}
+  .err{display:none;color:var(--bad);font-size:13px;margin-top:4px}
+  .yn{display:flex;gap:8px;border-radius:12px}
+  .yn button,.opt button{flex:1;font:inherit;font-weight:600;padding:12px;border-radius:10px;border:1.5px solid #cfd4dc;background:#fff;color:var(--text)}
+  .yn button.on,.opt button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+  .opt{display:flex;flex-direction:column;gap:8px}
+  .opt button{text-align:left;font-weight:500}
+  .opt button b{display:block;margin-bottom:2px}
+  .row2{display:flex;gap:10px} .row2>*{flex:1;min-width:0}
+  .nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;z-index:5}
+  .nav .in{max-width:640px;margin:0 auto;display:flex;gap:10px;width:100%}
+  .btn{font:inherit;font-weight:700;border-radius:12px;padding:14px 18px;border:0;background:var(--teal);color:#fff;cursor:pointer;flex:1}
+  .btn.ghost{background:#fff;color:var(--navy);border:1.5px solid #cfd4dc;flex:0 0 auto}
+  .btn:disabled{opacity:.55}
+  .doc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px 16px;max-height:52vh;overflow:auto;font-size:15px}
+  .doc h3{font-size:15px;color:var(--navy);margin:16px 0 4px}
+  .doc ol{margin:4px 0 10px;padding-left:22px}
+  .tick{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1.5px solid #cfd4dc;border-radius:12px;padding:12px;margin:8px 0;cursor:pointer}
+  .tick.on{border-color:var(--teal);background:var(--teal-soft)}
+  .tick .bx{flex:0 0 26px;height:26px;border-radius:7px;border:2px solid #aab2bf;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;margin-top:1px}
+  .tick.on .bx{background:var(--teal);border-color:var(--teal)}
+  .tick .tx{font-size:15px}
+  .ph{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:#fff}
+  .ph .nm{flex:1;min-width:0;font-weight:600}
+  .ph .nm small{display:block;font-weight:400;color:var(--muted)}
+  .ph button{font:inherit;font-size:14px;border:1.5px solid #cfd4dc;background:#fff;border-radius:9px;padding:8px 12px;color:var(--navy);font-weight:600}
+  .ph button.add{background:var(--navy-soft);border-color:var(--navy-soft)}
+  .done{color:var(--teal-dark);font-weight:700}
+  .pad{background:#fff;border:2px dashed #aab2bf;border-radius:14px;touch-action:none;width:100%;height:190px;display:block}
+  .note{background:var(--navy-soft);border-radius:12px;padding:12px 14px;font-size:14px;margin:12px 0}
+  .warn{background:#fff4dc;border:1px solid #f0d9a6;color:#7a4f00;border-radius:12px;padding:12px 14px;font-size:14px;margin:12px 0}
+  .center{text-align:center;padding:40px 10px}
+  .big{font-size:52px}
+  ul.need{padding-left:20px;margin:6px 0} ul.need li{margin:4px 0}
+</style>
+</head>
+<body>
+<header><div class="co">OptimalFM <span>· Start forms</span></div><div class="bar"><i id="bar"></i></div><div class="stp" id="stp"></div></header>
+<main id="main"><div class="center muted">Loading your start forms…</div></main>
+<div class="nav" id="nav" style="display:none"><div class="in"><button class="btn ghost" id="back">Back</button><button class="btn" id="next">Next</button></div></div>
+
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycbxFA8LhbDiCrSRE3vvxP7eTA8V_O0PgzNqBo0SgOga9Booj3XFpSJWZsEFBI8Ak6rY5Lg/exec';
+var TOKEN = (location.search.match(/[?&]s=([a-f0-9]+)/i) || [])[1] || '';
+var X = null, D = {}, STEPS = [], AT = 0, SIG = { drawn:false }, BUSY = false;
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function api(op, extra){
+  var body = { api:'start', op:op, s:TOKEN }; for (var k in (extra || {})) body[k] = extra[k];
+  var tries = 0;
+  return new Promise(function(ok, fail){
+    (function go(){
+      fetch(API_URL, { method:'POST', credentials:'omit', cache:'no-store', redirect:'follow', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(body) })
+        .then(function(r){ return r.json(); })
+        .then(ok, function(){ if (++tries < 3) setTimeout(go, 1500); else fail(new Error('Couldn\'t reach the office system. Check your signal or Wi-Fi and try again.')); });
+    })();
+  });
+}
+function stop(title, msg, good){
+  $('nav').style.display = 'none'; $('bar').style.width = good ? '100%' : '0'; $('stp').textContent = '';
+  $('main').innerHTML = '<div class="center"><div class="big">' + (good ? '✅' : 'ℹ️') + '</div><h1>' + esc(title) + '</h1><p class="muted">' + esc(msg) + '</p></div>';
+}
+function has(doc){ return X.docs.indexOf(doc) > -1; }
+
+/* ---------- inputs ---------- */
+function inp(k, label, type, o){
+  o = o || {};
+  return '<div class="field" id="f_' + k + '"><label for="i_' + k + '">' + esc(label) + '</label>' + (o.hint ? '<div class="hint">' + esc(o.hint) + '</div>' : '') +
+    (type === 'area' ? '<textarea id="i_' + k + '" data-k="' + k + '"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '>' + esc(D[k] || '') + '</textarea>'
+      : '<input id="i_' + k + '" data-k="' + k + '" type="' + (type || 'text') + '" value="' + esc(D[k] || '') + '"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') +
+        (o.mode ? ' inputmode="' + o.mode + '"' : '') + (o.ac ? ' autocomplete="' + o.ac + '"' : '') + (o.max ? ' maxlength="' + o.max + '"' : '') + (o.caps ? ' autocapitalize="characters"' : '') + '>') +
+    (o.noErr ? '' : '<div class="err">' + esc(o.err || 'Please fill this in.') + '</div>') + '</div>';
+}
+function yn(k, label, o){
+  o = o || {};
+  return '<div class="field" id="f_' + k + '"><div class="q">' + esc(label) + '</div><div class="yn" data-yn="' + k + '">' +
+    '<button type="button" data-v="yes" class="' + (D[k] === 'yes' ? 'on' : '') + '">Yes</button><button type="button" data-v="no" class="' + (D[k] === 'no' ? 'on' : '') + '">No</button></div>' +
+    '<div class="err">Please choose Yes or No.</div></div>' + (o.ifYes ? '<div data-if="' + k + '"' + (D[k] === 'yes' ? '' : ' style="display:none"') + '>' + o.ifYes + '</div>' : '') +
+    (o.ifNo ? '<div data-ifno="' + k + '"' + (D[k] === 'no' ? '' : ' style="display:none"') + '>' + o.ifNo + '</div>' : '');
+}
+function opts(k, label, list){
+  return '<div class="field" id="f_' + k + '"><div class="q">' + esc(label) + '</div><div class="opt" data-opt="' + k + '">' +
+    list.map(function(o){ return '<button type="button" data-v="' + esc(o[0]) + '" class="' + (D[k] === o[0] ? 'on' : '') + '">' + (o[2] ? '<b>' + esc(o[1]) + '</b>' + esc(o[2]) : esc(o[1])) + '</button>'; }).join('') +
+    '</div><div class="err">Please choose one.</div></div>';
+}
+function tick(k, text){ return '<div class="tick' + (D[k] === true ? ' on' : '') + '" data-tick="' + k + '" id="f_' + k + '"><div class="bx">✓</div><div class="tx">' + text + '</div></div>'; }
+function bindInputs(){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function(el){
+    el.addEventListener('input', function(){ D[el.getAttribute('data-k')] = el.value; var f = $('f_' + el.getAttribute('data-k')); if (f) f.classList.remove('bad'); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-yn],[data-opt]'), function(box){
+    var k = box.getAttribute('data-yn') || box.getAttribute('data-opt');
+    Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){ b.onclick = function(){
+      D[k] = b.getAttribute('data-v');
+      Array.prototype.forEach.call(box.querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); });
+      var f = $('f_' + k); if (f) f.classList.remove('bad');
+      var y = document.querySelector('[data-if="' + k + '"]'); if (y) y.style.display = D[k] === 'yes' ? '' : 'none';
+      var n = document.querySelector('[data-ifno="' + k + '"]'); if (n) n.style.display = D[k] === 'no' ? '' : 'none';
+    }; });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tick]'), function(t){ t.onclick = function(e){
+    if (e.target.tagName === 'A') return;
+    var k = t.getAttribute('data-tick'); D[k] = D[k] !== true; t.classList.toggle('on', D[k] === true); t.classList.remove('bad');
+  }; });
+}
+
+/* ---------- photos ---------- */
+function photoKinds(list){ return X.texts.photos.filter(function(p){ return list.indexOf(p[0]) > -1; }); }
+function photoBox(list, title){
+  return '<h2>' + esc(title) + '</h2><div id="phl_' + list.join('_') + '" data-ph="' + list.join(',') + '">' + photoRows(list) + '</div>';
+}
+function photoRows(list){
+  return photoKinds(list).map(function(k){
+    var mine = X.photos.filter(function(p){ return p.kind === k[0]; });
+    return mine.map(function(p){ return '<div class="ph"><div class="nm"><span class="done">✓</span> ' + esc(p.name) + '</div><button type="button" data-unph="' + esc(p.id) + '">Remove</button></div>'; }).join('') +
+      '<div class="ph"><div class="nm">' + esc(k[1]) + '</div><button type="button" class="add" data-addph="' + k[0] + '">' + (mine.length ? 'Add another' : 'Add photo') + '</button></div>';
+  }).join('');
+}
+function redrawPhotos(){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ph]'), function(box){ box.innerHTML = photoRows(box.getAttribute('data-ph').split(',')); });
+  bindPhotos();
+}
+function bindPhotos(){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-addph]'), function(b){ b.onclick = function(){
+    var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*,application/pdf';
+    f.onchange = function(){ if (f.files && f.files[0]) upload(b.getAttribute('data-addph'), f.files[0], b); };
+    f.click();
+  }; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-unph]'), function(b){ b.onclick = function(){
+    b.disabled = true; b.textContent = 'Removing…';
+    api('unphoto', { id:b.getAttribute('data-unph') }).then(function(){ var id = b.getAttribute('data-unph'); X.photos = X.photos.filter(function(p){ return p.id !== id; }); redrawPhotos(); }, function(e){ alert(e.message); b.disabled = false; b.textContent = 'Remove'; });
+  }; });
+}
+/** Photos are made smaller on the phone first (max 1800px JPEG), so they upload quickly on mobile data. */
+function shrink(file){
+  return new Promise(function(ok){
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { readB64(file).then(function(b){ ok({ b64:b, mime:file.type || 'application/octet-stream' }); }); return; }
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function(){
+      var s = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      ok({ b64:c.toDataURL('image/jpeg', 0.82).split(',')[1], mime:'image/jpeg' });
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); readB64(file).then(function(b){ ok({ b64:b, mime:file.type }); }); };
+    img.src = url;
+  });
+}
+function readB64(file){ return new Promise(function(ok){ var r = new FileReader(); r.onload = function(){ ok(String(r.result).split(',')[1]); }; r.readAsDataURL(file); }); }
+function upload(kind, file, btn){
+  btn.disabled = true; btn.textContent = 'Uploading…';
+  shrink(file).then(function(f){
+    return api('photo', { kind:kind, b64:f.b64, mime:f.mime, name:file.name });
+  }).then(function(r){
+    if (r.status !== 'ok') throw new Error(r.message || 'The photo didn\'t upload.');
+    X.photos.push(r.photo); redrawPhotos();
+  }).catch(function(e){ alert(e.message); btn.disabled = false; btn.textContent = 'Add photo'; });
+}
+
+/* ---------- the steps ---------- */
+function buildSteps(){
+  STEPS = [
+    { key:'hello', title:'Welcome', draw:function(){
+      return '<h1>Hi ' + esc(X.first) + ', welcome to ' + esc(X.company) + '</h1>' +
+        '<p>Please fill in your start forms before you start' + (X.start ? ' on <b>' + esc(day(X.start)) + '</b>' : '') + '. It takes about 15 minutes. Your answers are saved as you go, so you can stop and come back to this link.</p>' +
+        '<div class="card"><b>Have these handy:</b><ul class="need"><li>Your National Insurance number</li><li>Your bank details (sort code and account number)</li><li>Your next of kin\'s details</li>' +
+        '<li>Your passport or driving licence, and proof of address (a bill from the last 90 days) to photograph</li><li>Any cards or tickets you have, like CSCS, IPAF or PASMA</li></ul></div>' +
+        '<p class="small muted">At the end you\'ll read and sign: ' + esc(X.docs.map(function(d){ return X.texts.titles[d]; }).join(', ')) + '.</p>';
+    } },
+    { key:'about', title:'Your details', need:['dob','ni','email','address','postcode','mobile'], draw:function(){
+      return '<h1>Your details</h1><div class="card"><div class="row2"><div class="field"><label>First name</label><input type="text" value="' + esc(X.first) + '" disabled></div>' +
+        '<div class="field"><label>Surname</label><input type="text" value="' + esc(X.surname) + '" disabled></div></div>' +
+        '<p class="small muted" style="margin-top:-6px">Name wrong? Tell the office.</p>' +
+        inp('knownAs', 'Known as (optional)', 'text', { hint:'If you go by a different first name' }) +
+        inp('dob', 'Date of birth', 'date') + inp('ni', 'National Insurance number', 'text', { ph:'e.g. QQ 12 34 56 C', caps:true, max:16, hint:'If you\'ve applied for one but don\'t have it yet, type "Applied for"' }) +
+        inp('email', 'Email address', 'email', { ac:'email' }) + inp('address', 'Home address', 'area', { ph:'House number, street, town' }) +
+        inp('postcode', 'Postcode', 'text', { caps:true, max:10, ac:'postal-code' }) +
+        '<div class="row2">' + inp('mobile', 'Mobile', 'tel', { ac:'tel', mode:'tel' }) + inp('homePhone', 'Home phone (optional)', 'tel', { mode:'tel' }) + '</div></div>';
+    } },
+    { key:'kin', title:'Next of kin', need:['kinName','kinRel','kinPhone'], draw:function(){
+      return '<h1>Next of kin</h1><p class="muted">Who we contact in case of an accident or emergency.</p><div class="card">' + inp('kinName', 'Name') + inp('kinRel', 'Relationship to you', 'text', { ph:'e.g. Partner, Mum, Brother' }) +
+        inp('kinAddress', 'Address', 'area') + inp('kinPostcode', 'Postcode', 'text', { caps:true, max:10 }) +
+        '<div id="f_kinPhone">' + inp('kinMobile', 'Mobile', 'tel', { mode:'tel', noErr:true }) + '<div class="row2">' + inp('kinHome', 'Home phone', 'tel', { mode:'tel', noErr:true }) + inp('kinWork', 'Work phone', 'tel', { mode:'tel', noErr:true }) + '</div>' +
+        '<div class="err">Please give at least one phone number for your next of kin.</div></div></div>';
+    } },
+    { key:'bank', title:'Bank details', need:['bankName','bankHolder','sortCode','accountNo'], draw:function(){
+      return '<h1>Bank details</h1><p class="muted">For paying your wages. Only the office sees these.</p><div class="card">' + inp('bankName', 'Name of bank') + inp('bankHolder', 'Account holder name') +
+        '<div class="row2">' + inp('sortCode', 'Sort code', 'text', { mode:'numeric', ph:'00-00-00', max:8, err:'A sort code is 6 numbers.' }) + inp('accountNo', 'Account number', 'text', { mode:'numeric', ph:'8 numbers', max:8, err:'An account number is 8 numbers.' }) + '</div></div>';
+    } },
+    { key:'rtw', title:'Right to work', need:['ukIrish','birthCountry','citizenship','shareCode'], draw:function(){
+      return '<h1>Right to work in the UK</h1><div class="card">' +
+        yn('ukIrish', 'Are you a British or Irish citizen?', { ifNo:inp('shareCode', 'Your Home Office share code', 'text', { caps:true, max:11, ph:'e.g. W12 345 67X', hint:'Get it at gov.uk/prove-right-to-work. It shows us your right to work (settled status, visa or work permit).', err:'A share code is 9 letters and numbers.' }) }) +
+        inp('birthCountry', 'Country of birth') + inp('citizenship', 'Country of citizenship or first passport issue') + '</div>' +
+        '<div class="card">' + photoBox(['passport','licence','address','permit'], 'Photos of your documents') +
+        '<p class="small muted">Take a clear photo of your passport photo page or driving licence, and a utility bill or bank statement from the last 90 days. Please bring the originals on your first day too.</p></div>' +
+        '<div class="card">' + photoBox(['cscs','ipaf','pasma','other'], 'Cards and tickets (if you have them)') + '</div>';
+    } },
+    { key:'health', title:'Health', need:['backStrain','disabled','convicted','convictionDetails'].concat(has('medical') ? ['absenceDays','medication','hospital','condition','disability'] : []), draw:function(){
+      return '<h1>Health</h1>' + (has('medical') ? '<p class="muted">' + esc(X.texts.medicalNotice[0]) + ' Your answers are confidential.</p>' : '') + '<div class="card">' +
+        yn('backStrain', 'Do you suffer from back strain?') +
+        yn('disabled', 'Are you a registered disabled person?', { ifYes:inp('disabledNo', 'Registration number (if you have one)') }) +
+        inp('generalHealth', 'General state of health, and any health problems or illnesses we should know about', 'area', { ph:'e.g. Good' }) + '</div>' +
+        (has('medical') ? '<div class="card">' + inp('absenceDays', 'How many days\' absence have you had from work in the last three years?', 'number', { mode:'numeric' }) +
+          yn('medication', 'Are you currently on medication (excluding contraceptives)?', { ifYes:inp('medicationDetails', 'Please give details', 'area') }) +
+          yn('hospital', 'Have you spent time in hospital in the last three years?', { ifYes:inp('hospitalWhy', 'If so, why?', 'area') }) +
+          yn('condition', 'Do you suffer from any injury, illness, medical condition or allergy that might affect your ability to do your work?', { ifYes:inp('conditionDetails', 'Please give details', 'area') }) +
+          yn('disability', 'Do you consider yourself to have a disability?', { ifYes:inp('disabilityDetails', 'Please give details', 'area') }) +
+          '<p class="small muted">' + esc(X.texts.medicalNotice.slice(1).join(' ')) + '</p></div>' : '') +
+        '<div class="card"><h2 style="margin-top:0">Criminal convictions</h2>' + yn('convicted', 'Have you ever been convicted of a criminal offence, except those "spent" under the Rehabilitation of Offenders Act 1974?', { ifYes:inp('convictionDetails', 'Please give details', 'area') }) + '</div>';
+    } }
+  ];
+  if (has('tax')) STEPS.push({ key:'tax', title:'Tax', need:['gender','hasP45','statement','studentLoan','pgLoan'], draw:function(){
+    var t = X.texts.tax;
+    return '<h1>Tax</h1><p class="muted">These are HMRC\'s Starter Checklist questions, so you\'re taxed correctly.</p><div class="card">' +
+      opts('gender', 'Gender (as HMRC has it on their records)', [['Male','Male'],['Female','Female']]) +
+      yn('hasP45', 'Do you have a P45 from your last job?', { ifYes:'<div class="note">Please add a photo of it below, and give the original to the office.</div>' + photoBox(['p45'], 'Your P45'),
+        ifNo:opts('statement', 'Which of these applies to you? Choose one.', [['A','Statement A',t.A],['B','Statement B',t.B],['C','Statement C',t.C]]) }) + '</div>' +
+      '<div class="card">' + yn('studentLoan', 'Do you have a student loan which is not fully repaid?', { ifYes:
+        yn('slDirect', 'Are you repaying it directly to the Student Loans Company by direct debit?') +
+        opts('slPlan', 'Which plan is it?', [['Plan 1','Plan 1'],['Plan 2','Plan 2'],['Plan 4','Plan 4 (Scotland)'],['Plan 5','Plan 5'],['Not sure','I\'m not sure']]) }) +
+      yn('pgLoan', 'Do you have a Postgraduate Loan which is not fully repaid?', { ifYes:yn('pgDirect', 'Are you repaying it directly to the Student Loans Company by direct debit?') }) + '</div>';
+  } });
+  if (has('contract')) STEPS.push({ key:'contract', title:'Terms of Engagement', need:['agreeContract'], draw:function(){
+    var c = X.texts.contract;
+    return '<h1>Terms of Engagement</h1><p class="muted">Your contract. Please read it all: it scrolls.</p><div class="doc">' +
+      '<p><b>BETWEEN</b> ' + esc(X.texts.companyLine) + '</p><p><b>and</b> ' + esc(X.first + ' ' + X.surname) + ' ("you" or "your")</p><p><b>IT IS AGREED AS FOLLOWS:</b></p>' +
+      c.map(function(sec, i){ return '<h3>' + (i + 1) + '. ' + esc(sec.h) + '</h3>' + sec.c.map(function(x, j){ var n = (i + 1) + '.' + (j + 1) + ' ';
+        return typeof x === 'string' ? '<p>' + n + esc(x) + '</p>' : '<p>' + n + esc(x.p) + '</p><ol type="a">' + x.list.map(function(l){ return '<li>' + esc(l) + '</li>'; }).join('') + '</ol>'; }).join(''); }).join('') +
+      '</div>' + tick('agreeContract', 'I have read and agree to these Terms of Engagement.');
+  } });
+  if (has('optout')) STEPS.push({ key:'optout', title:'48 hour opt-out', need:['optout'], draw:function(){
+    var t = X.texts;
+    return '<h1>Working Time: 48 hour opt-out</h1><div class="card">' + t.optout.map(function(p){ return '<p>' + esc(p) + '</p>'; }).join('') + '<p class="small muted">' + esc(t.optoutFrom) + '</p></div>' +
+      opts('optout', 'Your choice', [['yes','I opt out', t.optoutYes], ['no','I don\'t opt out', t.optoutNo]]);
+  } });
+  if (has('handbook')) STEPS.push({ key:'handbook', title:'Staff Handbook', need:['agreeHandbook'], draw:function(){
+    var t = X.texts;
+    return '<h1>Staff Handbook</h1>' + (t.handbookUrl ? '<p><a href="' + esc(t.handbookUrl) + '" target="_blank" rel="noopener"><b>Open the Staff Handbook</b></a> and read it, then confirm below.</p>'
+      : '<div class="note">Ask the office for a copy of the Staff Handbook if you haven\'t had one.</div>') +
+      '<div class="card">' + t.handbook.map(function(p){ return '<p>' + esc(p) + '</p>'; }).join('') + '</div>' + tick('agreeHandbook', 'I confirm the above.');
+  } });
+  if (has('induction')) STEPS.push({ key:'induction', title:'Induction', need:['induction'], draw:function(){
+    var t = X.texts, on = D.induction || [];
+    return '<h1>Induction</h1><p>' + esc(t.inductionIntro) + '</p><p class="muted small">Tick each point once you\'ve read it.</p>' +
+      t.induction.map(function(p, i){ return '<div class="tick' + (on.indexOf(i) > -1 ? ' on' : '') + '" data-ind="' + i + '"><div class="bx">✓</div><div class="tx"><b>' + esc(p[0]) + ':</b> ' + esc(p[1]) + '</div></div>'; }).join('') +
+      '<div class="field" id="f_induction"><div class="err">Please tick every point.</div></div><p class="small muted">A manager will countersign your induction.</p>';
+  } });
+  STEPS.push({ key:'sign', title:'Sign', need:['agreeDeclaration','sig'], draw:function(){
+    return '<h1>Check and sign</h1><div class="card"><b>Declaration</b>' + X.texts.declaration.map(function(p){ return '<p class="small">' + esc(p) + '</p>'; }).join('') + '</div>' +
+      tick('agreeDeclaration', 'I confirm the information I have given is true, and I agree to the declaration above.') +
+      '<h2>Your signature</h2><p class="small muted">Sign with your finger. It\'s added to each of your start forms: ' + esc(X.docs.map(function(d){ return X.texts.titles[d]; }).join(', ')) + '.</p>' +
+      '<canvas class="pad" id="pad"></canvas><div class="field" id="f_sig"><div class="err">Please sign in the box.</div></div><p><button type="button" class="btn ghost" id="clr">Clear</button></p>';
+  } });
+}
+function day(iso){ return new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' }); }
+
+/* ---------- checking a step ---------- */
+function problems(step){
+  var bad = [], v = function(k){ return String(D[k] == null ? '' : D[k]).trim(); }, ynOk = function(k){ return D[k] === 'yes' || D[k] === 'no'; };
+  (step.need || []).forEach(function(k){
+    if (k === 'kinPhone') { if (!v('kinMobile') && !v('kinHome') && !v('kinWork')) bad.push(k); return; }
+    if (k === 'sortCode') { if (v(k).replace(/\D/g, '').length !== 6) bad.push(k); return; }
+    if (k === 'accountNo') { if (v(k).replace(/\D/g, '').length !== 8) bad.push(k); return; }
+    if (k === 'shareCode') { if (D.ukIrish === 'no' && v(k).replace(/[^a-z0-9]/gi, '').length !== 9) bad.push(k); return; }
+    if (k === 'convictionDetails') { if (D.convicted === 'yes' && !v(k)) bad.push(k); return; }
+    if (k === 'statement') { if (D.hasP45 === 'no' && ['A','B','C'].indexOf(D.statement) < 0) bad.push(k); return; }
+    if (k === 'email') { if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v(k))) bad.push(k); return; }
+    if (k === 'induction') { if ((D.induction || []).length < X.texts.induction.length) bad.push(k); return; }
+    if (k === 'agreeContract' || k === 'agreeHandbook' || k === 'agreeDeclaration') { if (D[k] !== true) bad.push(k); return; }
+    if (k === 'sig') { if (!SIG.drawn) bad.push(k); return; }
+    if (['ukIrish','backStrain','disabled','convicted','medication','hospital','condition','disability','hasP45','studentLoan','pgLoan'].indexOf(k) > -1) { if (!ynOk(k)) bad.push(k); return; }
+    if (!v(k)) bad.push(k);
+  });
+  return bad;
+}
+
+/* ---------- moving through ---------- */
+function show(i){
+  AT = Math.max(0, Math.min(i, STEPS.length - 1));
+  var s = STEPS[AT];
+  $('main').innerHTML = s.draw();
+  $('bar').style.width = Math.round(AT / (STEPS.length - 1) * 100) + '%';
+  $('stp').textContent = 'Step ' + (AT + 1) + ' of ' + STEPS.length + ' · ' + s.title;
+  $('nav').style.display = '';
+  $('back').style.display = AT ? '' : 'none';
+  $('next').textContent = s.key === 'sign' ? 'Sign and send' : AT ? 'Save and continue' : 'Start';
+  $('next').disabled = false;
+  bindInputs(); bindPhotos();
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ind]'), function(t){ t.onclick = function(){
+    var n = Number(t.getAttribute('data-ind')), on = D.induction = (D.induction || []).slice();
+    var at = on.indexOf(n); if (at > -1) on.splice(at, 1); else on.push(n);
+    t.classList.toggle('on', at < 0); $('f_induction').classList.remove('bad');
+  }; });
+  if (s.key === 'sign') pad();
+  window.scrollTo(0, 0);
+}
+function next(){
+  if (BUSY) return;
+  var s = STEPS[AT], bad = problems(s);
+  if (bad.length) {
+    bad.forEach(function(k){ var f = $('f_' + k); if (f) f.classList.add('bad'); });
+    var first = $('f_' + bad[0]); if (first) first.scrollIntoView({ behavior:'smooth', block:'center' });
+    return;
+  }
+  if (s.key === 'sign') { submit(); return; }
+  D.step = STEPS[AT + 1] ? STEPS[AT + 1].key : s.key;
+  BUSY = true; $('next').disabled = true; $('next').textContent = 'Saving…';
+  api('save', { data:D }).then(function(r){
+    BUSY = false;
+    if (r.status !== 'ok') { stopOr(r); return; }
+    show(AT + 1);
+  }, function(e){ BUSY = false; $('next').disabled = false; $('next').textContent = 'Save and continue'; alert(e.message); });
+}
+function stopOr(r){
+  if (r.status === 'error') { alert(r.message); $('next').disabled = false; $('next').textContent = STEPS[AT].key === 'sign' ? 'Sign and send' : 'Save and continue'; return; }
+  stop(r.title || 'Sorry', r.message || '', r.status === 'done');
+}
+function submit(){
+  BUSY = true; $('next').disabled = true; $('next').textContent = 'Sending… (this takes a moment)'; $('back').style.display = 'none';
+  api('submit', { data:D, signature:$('pad').toDataURL('image/png') }).then(function(r){
+    BUSY = false;
+    if (r.status === 'ok') { stop('All done, thank you!', 'Your start forms are signed and sent to the office. You can close this page.', true); return; }
+    $('back').style.display = ''; stopOr(r);
+  }, function(e){ BUSY = false; $('back').style.display = ''; $('next').disabled = false; $('next').textContent = 'Sign and send'; alert(e.message); });
+}
+
+/* ---------- signature pad ---------- */
+function pad(){
+  var c = $('pad'), ctx, last = null, ratio = Math.max(1, window.devicePixelRatio || 1);
+  function size(){ var r = c.getBoundingClientRect(); c.width = r.width * ratio; c.height = r.height * ratio; ctx = c.getContext('2d'); ctx.scale(ratio, ratio); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'; SIG.drawn = false; }
+  size();
+  function pt(e){ var r = c.getBoundingClientRect(); return { x:e.clientX - r.left, y:e.clientY - r.top }; }
+  c.onpointerdown = function(e){ e.preventDefault(); c.setPointerCapture(e.pointerId); last = pt(e); ctx.beginPath(); ctx.arc(last.x, last.y, 1.1, 0, 7); ctx.fill(); };
+  c.onpointermove = function(e){ if (!last) return; e.preventDefault(); var p = pt(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; SIG.drawn = true; $('f_sig').classList.remove('bad'); };
+  c.onpointerup = c.onpointercancel = function(){ last = null; };
+  $('clr').onclick = size;
+}
+
+/* ---------- start ---------- */
+$('back').onclick = function(){ if (!BUSY) show(AT - 1); };
+$('next').onclick = next;
+if (!TOKEN) stop('This link isn\'t complete', 'Please open the whole link the office sent you.');
+else api('info').then(function(r){
+  if (r.status !== 'ok') { stop(r.title || 'Sorry', r.message || 'Please try again later.', r.status === 'done'); return; }
+  X = r; D = r.data || {};
+  if (!D.email && r.email) D.email = r.email;
+  if (!D.mobile && r.phone) D.mobile = r.phone;
+  buildSteps();
+  var at = 0; STEPS.forEach(function(s, i){ if (s.key === D.step) at = i; });
+  show(at);
+}, function(e){ stop('Couldn\'t load your forms', e.message); });
+</script>
+</body>
+</html>

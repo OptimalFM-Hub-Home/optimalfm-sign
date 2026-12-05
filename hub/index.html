@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-12-05T16:33:40.676Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2026-12-05T16:56:00.574Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OptimalFM Hub">
 <meta name="theme-color" content="#313F7A">
-<script>window.HUB_BUILD = '9aeee26b895d';</script>
+<script>window.HUB_BUILD = 'dee440441e4b';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1073,10 +1073,11 @@ function loadPdfJs(){
     .then(function(){ return fetch(PDFW_URL).then(function(r){ return r.text(); }).then(function(t){ window['pdfjs-dist/build/pdf'].GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([t], { type:'text/javascript' })); }).catch(function(){ window['pdfjs-dist/build/pdf'].GlobalWorkerOptions.workerSrc = PDFW_URL; }); });
   return pdfReady;
 }
-function viewPdf(fileId, title){
+/** getter(ok, fail): another way to fetch the file ({ name, base64 }), e.g. a starter's PDF; default: an H&S document. */
+function viewPdf(fileId, title, getter){
   showModal(esc(title), '<div id="pdfPages"><div class="empty">Loading…</div></div>', '<button class="btn ghost" id="pdfDl" disabled>Download</button><button class="btn" onclick="closeModal()">Close</button>', true);
   loadPdfJs().then(function(){
-    call('hsGetPdf', [fileId], function(r){
+    (getter || function(ok, fail){ call('hsGetPdf', [fileId], ok, fail); })(function(r){
       var bin = atob(r.base64), bytes = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       var url = URL.createObjectURL(new Blob([bytes], { type:'application/pdf' }));
       var dl = $('pdfDl'); if (dl) { dl.disabled = false; dl.onclick = function(){ var a = document.createElement('a'); a.href = url; a.download = r.name; document.body.appendChild(a); a.click(); a.remove(); }; }
@@ -2105,6 +2106,226 @@ function holAdminRun(btn, fn){
     var s = c.summary || {};
     toast('Synced: ' + (s.added || 0) + ' added, ' + (s.changed || 0) + ' changed, ' + (s.removed || 0) + ' removed');
   }, function(){ btn.disabled = false; btn.textContent = 'Try again'; });
+}
+
+/* (preview data removed by pages/build.js) */
+</script>
+
+<style>
+  .nsl .row{cursor:pointer}
+  .ns-st{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:#f2f3f5;color:var(--muted);white-space:nowrap}
+  .ns-st.Sent,.ns-st.Opened{background:var(--navy-soft);color:var(--navy)}
+  .ns-st.In{background:#fff4dc;color:#8a5a00}
+  .ns-st.Submitted{background:var(--teal-soft);color:var(--teal-dark)}
+  .ns-st.Added{background:#e8f5e9;color:#1e6b33}
+  .ns-st.Cancelled{background:#fdecea;color:#9B1C14}
+  .ns-docs label{display:flex;gap:8px;align-items:center;font-size:14px;padding:4px 0}
+  .ns-steps{list-style:none;margin:6px 0 0;padding:0;font-size:13px}
+  .ns-steps li{padding:3px 0;color:var(--muted)} .ns-steps li.on{color:var(--text,#1d2433)} .ns-steps li.on:before{content:'✓ ';color:var(--teal-dark);font-weight:700}
+  .ns-steps li:not(.on):before{content:'○ '}
+  .ns-ans h4{margin:16px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .ns-ans .kv{margin:0}
+  .ns-photos{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+</style>
+
+<script>
+/* ================= NEW STARTERS (Staff > New starters, Staff Admins) ================= */
+var NS = { data:null, error:'', loading:false, q:'', show:'open', open:null, detail:null };
+STAFF_ICONS.starter = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M19 8v6M16 11h6"/></svg>';
+
+(function(){
+  var was = VIEWS.staffInit && VIEWS.staffInit.init;
+  VIEWS.staffInit = { init: function(d){
+    if (was) was(d);
+    if (roleIn('staff') === 'Admin' && !NAV.staff.some(function(n){ return n.v === 'starters'; }))
+      NAV.staff.splice(1, 0, { v:'starters', label:'New starters', icon:STAFF_ICONS.starter, blurb:'Start forms filled in and signed on their phone' });
+  }};
+})();
+
+function nsLoad(msg){
+  NS.loading = true;
+  call('startersData', [], function(x){ NS.data = x; NS.error = ''; NS.loading = false; nsRedraw(); if (msg) toast(msg); },
+    function(e){ NS.error = e.message || String(e); NS.loading = false; nsRedraw(); });
+}
+function nsRedraw(){ if (S.view === 'starters') render(); if (NS.open && $('sdrawer') && $('sdrawer').classList.contains('open') && $('nsDrawer')) nsShow(NS.open); }
+function nsFind(id){ return NS.data && NS.data.list.filter(function(s){ return s.id === id; })[0]; }
+function nsName(s){ return s.first + ' ' + s.surname; }
+function nsWhen(iso){ return iso ? new Date(iso).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) + ' ' + new Date(iso).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }) : ''; }
+function nsBadge(s){ return '<span class="ns-st ' + esc(s.status.split(' ')[0]) + '">' + esc(s.expired && s.status !== 'Cancelled' ? 'Link expired' : s.status) + '</span>'; }
+function nsWa(phone){
+  var n = String(phone || '').replace(/[^\d+]/g, '');
+  if (/^\+/.test(n)) return n.slice(1);
+  if (/^00/.test(n)) return n.slice(2);
+  if (/^0\d{9,10}$/.test(n)) return '44' + n.slice(1);
+  return n;
+}
+function nsMessage(s){ return 'Hi ' + s.first + ', welcome to ' + S.org + '! Please fill in and sign your start forms before you start. It takes about 15 minutes on your phone. Have your bank details, National Insurance number and your passport or driving licence handy. This link is just for you: ' + s.link; }
+
+/* ---------- list ---------- */
+VIEWS.starters = {
+  enter: function(){ nsLoad(); },
+  render: function(){
+    var head = '<h1>New starters</h1><p class="sub">Send a new starter their start forms. They fill them in and sign on their phone, and you add them to Staff.</p>';
+    if (roleIn('staff') !== 'Admin') return head + '<div class="card empty">Only Staff Admins can see new starters.</div>';
+    if (NS.error) return head + '<div class="warn">' + esc(NS.error) + '</div>';
+    var x = NS.data;
+    if (!x) return head + '<div class="card empty">Loading…</div>';
+    var q = NS.q.toLowerCase();
+    var list = x.list.filter(function(s){
+      var done = s.status === 'Added to staff' || s.status === 'Cancelled';
+      if (NS.show === 'open' && done) return false;
+      return !q || (nsName(s) + ' ' + s.position + ' ' + s.phone + ' ' + s.email).toLowerCase().indexOf(q) > -1;
+    });
+    var opt = function(v, l){ return '<option value="' + v + '"' + (NS.show === v ? ' selected' : '') + '>' + l + '</option>'; };
+    return head + (x.pageReady ? '' : '<div class="notice">The start page link isn\'t set yet (SETTINGS.STARTERS.PAGE_URL).</div>') +
+      '<div class="btns" style="margin-bottom:14px"><button class="btn teal" onclick="nsEdit(\'\')">+ New starter</button></div>' +
+      '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="nsq" placeholder="Search name, position, phone…" value="' + esc(NS.q) + '"></div>' +
+      '<select id="nsshow">' + opt('open', 'Not on Staff yet') + opt('all', 'All') + '</select><span class="count">' + list.length + '</span></div>' +
+      (list.length ? '<table class="dir nsl"><thead><tr><th>Name</th><th class="hm">Position</th><th class="hm">Starts</th><th>Status</th><th class="hm">Last activity</th></tr></thead><tbody>' +
+        list.map(function(s){
+          var last = s.submittedAt || s.updatedAt || s.openedAt || s.sentAt || s.createdAt;
+          return '<tr class="row" onclick="nsShow(\'' + esc(s.id) + '\')"><td><div class="nm">' + esc(nsName(s)) + '</div><div class="rl">' + esc(s.phone || s.email) + '</div></td>' +
+            '<td class="hm">' + esc(s.position) + '</td><td class="hm">' + (s.start ? esc(staffDay(s.start)) : '') + '</td><td>' + nsBadge(s) + '</td><td class="hm small muted">' + esc(nsWhen(last)) + '</td></tr>';
+        }).join('') + '</tbody></table>'
+        : '<div class="card empty">' + (x.list.length ? 'Nobody here.' : 'No new starters yet. Use <b>+ New starter</b>.') + '</div>');
+  },
+  bind: function(){
+    if (!$('nsq')) return;
+    $('nsq').addEventListener('input', function(e){ NS.q = e.target.value; var p = e.target.selectionStart; render(); var i = $('nsq'); i.focus(); i.setSelectionRange(p, p); });
+    $('nsshow').onchange = function(e){ NS.show = e.target.value; render(); };
+  }
+};
+
+/* ---------- add / edit ---------- */
+function nsEdit(id){
+  var s = id ? nsFind(id) : { first:'', surname:'', phone:'', email:'', position:'', rate:'', start:'', docs:NS.data.order.slice(1) };
+  var f = function(label, key, type, ph){ return '<div class="field"><label>' + label + '</label><input type="' + (type || 'text') + '" id="ns_' + key + '" value="' + esc(s[key] || '') + '" placeholder="' + esc(ph || '') + '"></div>'; };
+  var roles = (typeof T !== 'undefined' && T.roles) || [];
+  openStaffDrawer(staffHead(id ? 'Change details' : 'New starter', id ? nsName(s) : 'They get a personal link to fill in and sign their start forms') + '<div class="db">' +
+    '<div class="sgrid">' + f('First name', 'first') + f('Surname', 'surname') + '</div>' +
+    '<div class="sgrid">' + f('Mobile (for WhatsApp)', 'phone', 'tel', 'e.g. 07700 900123') + f('Email', 'email', 'email') + '</div>' +
+    '<h3 style="margin:16px 0 8px">For office use</h3>' +
+    '<div class="field"><label>Position</label><input type="text" id="ns_position" list="nsroles" value="' + esc(s.position) + '" placeholder="e.g. Operative"><datalist id="nsroles">' + roles.map(function(r){ return '<option value="' + esc(r) + '">'; }).join('') + '</datalist></div>' +
+    '<div class="sgrid">' + f('Rate of pay (£ per hour)', 'rate', 'text', 'e.g. 12.60') + f('Start date', 'start', 'date') + '</div>' +
+    '<h3 style="margin:16px 0 4px">Documents to fill in</h3><div class="small muted" style="margin-bottom:6px">The Starter Form is always included.</div><div class="ns-docs">' +
+    NS.data.order.slice(1).map(function(k){ return '<label><input type="checkbox" data-doc="' + k + '"' + (s.docs.indexOf(k) > -1 ? ' checked' : '') + '> ' + esc(NS.data.titles[k]) + '</label>'; }).join('') + '</div>' +
+    '<div class="error hide" id="nserr"></div></div>' +
+    '<div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="nsgo">' + (id ? 'Save' : 'Add and get the link') + '</button></div>');
+  $('nsgo').onclick = function(){
+    var v = function(k){ return $('ns_' + k).value; };
+    var docs = Array.prototype.filter.call(document.querySelectorAll('[data-doc]'), function(c){ return c.checked; }).map(function(c){ return c.getAttribute('data-doc'); });
+    staffBusy('nsgo', 'Saving…');
+    call('starterSave', [id, { first:v('first'), surname:v('surname'), phone:v('phone'), email:v('email'), position:v('position'), rate:v('rate'), start:v('start'), docs:docs }], function(x){
+      NS.data = x; render(); nsShow(x.savedId); toast(id ? 'Saved' : 'Added. Now send them the link');
+    }, function(e){ staffBusy('nsgo'); var er = $('nserr'); er.textContent = e.message; er.classList.remove('hide'); });
+  };
+}
+
+/* ---------- one starter ---------- */
+function nsShow(id){
+  var s = nsFind(id); if (!s) return;
+  if (NS.open !== id) NS.detail = null;
+  NS.open = id;
+  var kv = function(k, v){ return '<div class="k">' + esc(k) + '</div><div class="v">' + (v || '<span class="muted">–</span>') + '</div>'; };
+  var steps = [['Added', s.createdAt], ['Link sent', s.sentAt], ['Opened', s.openedAt], ['Signed and sent', s.submittedAt], ['Induction countersigned', s.countersignedAt], ['Added to Staff', s.staffId ? 'x' : '']];
+  var h = staffHead(nsName(s), [s.position, s.start ? 'starts ' + staffDay(s.start) : ''].filter(Boolean).join(' · ')) + '<div class="db" id="nsDrawer">' +
+    '<div style="margin-bottom:12px">' + nsBadge(s) + '</div>';
+
+  if (s.link) {
+    var wa = nsWa(s.phone);
+    h += '<div class="card" style="margin-bottom:14px"><h3>Send the link</h3>' + (s.expired ? '<div class="warn" style="margin-bottom:8px">This link has expired. Add them again for a new one.</div>' : '') +
+      '<div class="btns">' + (wa ? '<a class="btn wa xs" target="_blank" rel="noopener" href="https://wa.me/' + esc(wa) + '?text=' + encodeURIComponent(nsMessage(s)) + '" onclick="nsSent(\'' + esc(s.id) + '\')">WhatsApp</a>' : '') +
+      (s.email ? '<button class="btn ghost xs" id="nsmail" onclick="nsEmail(\'' + esc(s.id) + '\')">Email</button>' : '') +
+      '<button class="btn ghost xs" onclick="nsCopy(\'' + esc(s.id) + '\')">Copy link</button></div>' +
+      (s.status === 'In progress' ? '<p class="small muted" style="margin:10px 0 0">They\'ve started: ' + (s.missing ? s.missing + ' answers still to fill in.' : 'everything is filled in, they just need to sign.') + ' Last saved ' + esc(nsWhen(s.updatedAt)) + '.</p>' : '') + '</div>';
+  }
+
+  if (s.submittedAt) {
+    h += '<div class="card" style="margin-bottom:14px"><h3>Start pack</h3><div class="btns">' +
+      (s.pdf ? '<button class="btn teal xs" onclick="nsPdf(\'' + esc(s.id) + '\')">View signed PDF</button>' : '<span class="small muted">No PDF yet.</span>') +
+      '<button class="btn ghost xs" onclick="nsAnswers(\'' + esc(s.id) + '\')">Answers and photos</button>' +
+      (s.folder && S.user.owner ? '<a class="btn ghost xs" target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/' + esc(s.folder) + '">Open folder</a>' : '') + '</div>' +
+      '<p class="small muted" style="margin:10px 0 0">Signed ' + esc(nsWhen(s.submittedAt)) + ' · ' + s.photos + (s.photos === 1 ? ' photo' : ' photos') + '. Check the right to work originals (in person, video call or the share code) before they start.</p>' +
+      '<div class="btns" style="margin-top:12px">' +
+      (s.docs.indexOf('induction') > -1 && !s.countersignedAt ? '<button class="btn xs" id="nscs" onclick="nsCountersign(\'' + esc(s.id) + '\')">Countersign induction</button>' : '') +
+      (!s.staffId ? '<button class="btn teal xs" id="nsadd" onclick="nsToStaff(\'' + esc(s.id) + '\')">Add to Staff</button>' : '<button class="btn ghost xs" onclick="closeStaffDrawer();go(\'staffp\',{id:\'' + esc(s.staffId) + '\'})">Open on Staff (' + esc(s.staffId) + ')</button>') +
+      '<button class="link small" id="nsrb" onclick="nsRebuild(\'' + esc(s.id) + '\')">Rebuild PDF</button></div>' +
+      (s.countersignedAt ? '<p class="small muted" style="margin:8px 0 0">Induction countersigned by ' + esc(s.countersignedBy) + ', ' + esc(nsWhen(s.countersignedAt)) + '.</p>' : '') +
+      '<div id="nsAns"></div></div>';
+  }
+
+  h += '<div class="card"><h3>Details</h3><div class="kv">' + kv('Mobile', esc(s.phone)) + kv('Email', esc(s.email)) + kv('Position', esc(s.position)) +
+    kv('Rate of pay', s.rate ? '£' + esc(s.rate) + ' per hour' : '') + kv('Start date', s.start ? esc(staffDay(s.start)) : '') +
+    kv('Documents', esc(s.docs.map(function(k){ return NS.data.titles[k]; }).join(', '))) + '</div>' +
+    '<ul class="ns-steps">' + steps.map(function(p){ return '<li class="' + (p[1] ? 'on' : '') + '">' + esc(p[0]) + (p[1] && p[1] !== 'x' ? ' · ' + esc(nsWhen(p[1])) : '') + '</li>'; }).join('') + '</ul></div>';
+
+  h += '</div><div class="df">' + (s.status !== 'Cancelled' && !s.staffId ? '<button class="btn danger" style="margin-right:auto" onclick="nsCancel(\'' + esc(s.id) + '\')">Cancel</button>' : '<span style="margin-right:auto"></span>') +
+    (!s.submittedAt && s.status !== 'Cancelled' ? '<button class="btn ghost" onclick="nsEdit(\'' + esc(s.id) + '\')">Change details</button>' : '') +
+    '<button class="btn" onclick="closeStaffDrawer()">Close</button></div>';
+  openStaffDrawer(h);
+  if (NS.detail && NS.detail.id === id) nsDrawAnswers();
+}
+function nsAfter(x, msg){ NS.data = x; render(); if (NS.open) nsShow(NS.open); if (msg) toast(msg); }
+function nsSent(id){ call('starterSent', [id], function(x){ nsAfter(x); }); }
+function nsEmail(id){ staffBusy('nsmail', 'Sending…'); call('starterEmail', [id], function(x){ nsAfter(x, 'Link emailed'); }, function(){ staffBusy('nsmail'); }); }
+function nsCopy(id){
+  var s = nsFind(id), t = nsMessage(s);
+  var done = function(){ toast('Message with the link copied'); nsSent(id); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function(){ prompt('Copy this message:', t); nsSent(id); });
+  else { prompt('Copy this message:', t); nsSent(id); }
+}
+function nsCancel(id){
+  var s = nsFind(id);
+  if (!confirm('Cancel ' + nsName(s) + '\'s start forms? Their link will stop working.')) return;
+  call('starterCancel', [id], function(x){ nsAfter(x, 'Cancelled'); });
+}
+function nsCountersign(id){
+  if (!confirm('Countersign ' + nsName(nsFind(id)) + '\'s induction as ' + personName(S.user.email) + '? This adds your name to the induction form in the PDF.')) return;
+  staffBusy('nscs', 'Countersigning…'); call('starterCountersign', [id], function(x){ nsAfter(x, 'Induction countersigned'); }, function(){ staffBusy('nscs'); });
+}
+function nsRebuild(id){ staffBusy('nsrb', 'Rebuilding…'); call('starterRebuild', [id], function(x){ nsAfter(x, 'PDF rebuilt'); }, function(){ staffBusy('nsrb'); }); }
+function nsToStaff(id){
+  var s = nsFind(id);
+  if (!confirm('Add ' + nsName(s) + ' to Staff?\n\nTheir details, address, date of birth, NI number and next of kin go on their Staff profile. Their bank and health answers are then cleared from the starters list: they stay in the signed PDF.')) return;
+  staffBusy('nsadd', 'Adding…');
+  call('starterToStaff', [id], function(x){
+    nsAfter(x, 'Added to Staff as ' + x.staffId + (x.staffWarning ? '. ' + x.staffWarning : ''));
+    if (typeof staffFetch === 'function') staffFetch();
+  }, function(){ staffBusy('nsadd'); });
+}
+function nsPdf(id){
+  var s = nsFind(id);
+  viewPdf(s.pdf, nsName(s) + ' – Start pack', function(ok, fail){ call('starterFile', [id, s.pdf], ok, fail); });
+}
+function nsAnswers(id){
+  var b = $('nsAns'); if (b) b.innerHTML = '<div class="muted small" style="margin-top:12px">Loading…</div>';
+  call('starterDetail', [id], function(x){ NS.detail = x; nsDrawAnswers(); });
+}
+function nsPhoto(id, fileId, name){
+  if (/\.pdf$/i.test(name)) { viewPdf(fileId, name, function(ok, fail){ call('starterFile', [id, fileId], ok, fail); }); return; }
+  showModal(esc(name), '<div id="nsImg" class="empty">Loading…</div>', '<button class="btn" onclick="closeModal()">Close</button>', true);
+  call('starterFile', [id, fileId], function(r){ var b = $('nsImg'); if (b) b.outerHTML = '<img src="data:' + esc(r.mime) + ';base64,' + r.base64 + '" style="max-width:100%;display:block;margin:0 auto">'; });
+}
+function nsDrawAnswers(){
+  var x = NS.detail, b = $('nsAns'); if (!x || !b) return;
+  var d = x.data, yn = function(v){ return v === 'yes' ? 'Yes' : v === 'no' ? 'No' : ''; };
+  var kv = function(rows){ return '<div class="kv">' + rows.filter(function(r){ return r[1] !== undefined && r[1] !== ''; }).map(function(r){ return '<div class="k">' + esc(r[0]) + '</div><div class="v">' + esc(r[1]) + '</div>'; }).join('') + '</div>'; };
+  var sec = function(t, rows){ return '<h4>' + esc(t) + '</h4>' + kv(rows); };
+  var html = '<div class="ns-ans">' +
+    sec('Their details', [['Known as', d.knownAs], ['Date of birth', d.dob ? staffDay(d.dob) : ''], ['NI number', d.ni], ['Email', d.email], ['Address', [d.address, d.postcode].filter(Boolean).join(', ')], ['Mobile', d.mobile], ['Home phone', d.homePhone]]) +
+    sec('Next of kin', [['Name', d.kinName], ['Relationship', d.kinRel], ['Address', [d.kinAddress, d.kinPostcode].filter(Boolean).join(', ')], ['Mobile', d.kinMobile], ['Home', d.kinHome], ['Work', d.kinWork]]) +
+    (d.scrubbed ? '<h4>Bank and health</h4><p class="small muted">Cleared when they were added to Staff. They are in the signed PDF.</p>' :
+      sec('Bank', [['Bank', d.bankName], ['Account holder', d.bankHolder], ['Sort code', d.sortCode], ['Account number', d.accountNo]]) +
+      sec('Health', [['Back strain', yn(d.backStrain)], ['Registered disabled', yn(d.disabled) + (d.disabledNo ? ' (' + d.disabledNo + ')' : '')], ['General health', d.generalHealth],
+        ['Criminal convictions', yn(d.convicted) + (d.convictionDetails ? ': ' + d.convictionDetails : '')], ['Days absent (3 years)', d.absenceDays],
+        ['Medication', yn(d.medication) + (d.medicationDetails ? ': ' + d.medicationDetails : '')], ['Hospital (3 years)', yn(d.hospital) + (d.hospitalWhy ? ': ' + d.hospitalWhy : '')],
+        ['Condition affecting work', yn(d.condition) + (d.conditionDetails ? ': ' + d.conditionDetails : '')], ['Disability', yn(d.disability) + (d.disabilityDetails ? ': ' + d.disabilityDetails : '')]])) +
+    sec('Right to work', [['British or Irish', yn(d.ukIrish)], ['Country of birth', d.birthCountry], ['Citizenship', d.citizenship], ['Share code', String(d.shareCode || '').toUpperCase()]]) +
+    sec('Tax (Starter Checklist)', [['Gender', d.gender], ['Has a P45', yn(d.hasP45)], ['Statement', d.statement], ['Student loan', yn(d.studentLoan) + (d.slPlan ? ' · ' + d.slPlan : '')], ['Postgraduate loan', yn(d.pgLoan)]]) +
+    sec('Agreed', [['48 hour opt-out', d.optout === 'yes' ? 'Opted out' : d.optout === 'no' ? 'Did not opt out' : '']]) +
+    '<h4>Photos</h4>' + (x.photos.length ? '<div class="ns-photos">' + x.photos.map(function(p){ return '<button class="btn ghost xs" onclick="nsPhoto(\'' + esc(x.id) + '\',\'' + esc(p.id) + '\',\'' + esc(p.name).replace(/'/g, '') + '\')">' + esc(p.name) + '</button>'; }).join('') + '</div>' : '<p class="small muted">None added.</p>') +
+    '</div>';
+  b.innerHTML = html;
 }
 
 /* (preview data removed by pages/build.js) */
