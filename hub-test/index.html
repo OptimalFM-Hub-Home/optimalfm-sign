@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-12-05T13:46:29.987Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-12-05T17:11:27.397Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hub TEST">
 <meta name="theme-color" content="#8a5a00">
-<script>window.HUB_BUILD = '8d7d5dd85c21';</script>
+<script>window.HUB_BUILD = 'e2d47c274774';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -830,7 +830,7 @@ function hsLoad(x){
   if (!x) return;
   if (x.error) { H.error = x.error; return; }
   H.error = '';
-  ['ready','jobs','team','library','assessors','certs','problems','signingReady'].forEach(function(k){ H[k] = x[k]; });
+  ['ready','jobs','team','library','assessors','certs','problems','signingReady','projects'].forEach(function(k){ H[k] = x[k]; });
 }
 function hsAdmin(){ return roleIn('hs') === 'Admin'; }
 function hsJob(id){ for (var i = 0; i < H.jobs.length; i++) if (H.jobs[i].id === id) return H.jobs[i]; return null; }
@@ -927,8 +927,8 @@ function drawJob(){
     (j.clientPdf ? '<button class="btn xs ghost" onclick="viewPdf(\'' + j.clientPdf + '\',\'' + esc(j.name).replace(/'/g,'') + ' – Client RAMS\')">View Client RAMS</button>' : '') +
     (j.signedPdf ? '<button class="btn xs ghost" onclick="viewPdf(\'' + j.signedPdf + '\',\'' + esc(j.name).replace(/'/g,'') + ' – Signed RAMS\')">View Signed RAMS</button>' : '') +
     '<button class="btn xs teal" onclick="emailClient()">Email Client RAMS</button>' +
-    (S.user.owner && j.folder ? '<a class="btn xs ghost" target="_blank" href="https://drive.google.com/drive/folders/' + esc(j.folder) + '">Open folder</a>' : '') +
-    '</div>' + packStatus(j) + '<div class="small muted" style="margin-top:8px">' + (j.clientEmailedAt ? 'Client RAMS emailed to ' + esc(j.clientEmailedTo) + ' on ' + hsWhen(j.clientEmailedAt) + '. ' : '') +
+    ((S.user.owner || j.projectPath) && j.folder ? '<a class="btn xs ghost" target="_blank" href="https://drive.google.com/drive/folders/' + esc(j.folder) + '">Open folder</a>' : '') +
+    '</div>' + (j.projectPath ? '<div class="small muted" style="margin-top:8px">Saved in: ' + esc(j.projectPath) + '</div>' : '') + ramsPlannerJobs(j) + packStatus(j) + '<div class="small muted" style="margin-top:8px">' + (j.clientEmailedAt ? 'Client RAMS emailed to ' + esc(j.clientEmailedTo) + ' on ' + hsWhen(j.clientEmailedAt) + '. ' : '') +
     '<button class="link small" onclick="rebuildClient()">Rebuild PDFs</button></div></div>';
 
   var ops = '<div class="sec"><h4>Operatives <span class="sp"></span>' +
@@ -1073,10 +1073,11 @@ function loadPdfJs(){
     .then(function(){ return fetch(PDFW_URL).then(function(r){ return r.text(); }).then(function(t){ window['pdfjs-dist/build/pdf'].GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([t], { type:'text/javascript' })); }).catch(function(){ window['pdfjs-dist/build/pdf'].GlobalWorkerOptions.workerSrc = PDFW_URL; }); });
   return pdfReady;
 }
-function viewPdf(fileId, title){
+/** getter(ok, fail): another way to fetch the file ({ name, base64 }), e.g. a starter's PDF; default: an H&S document. */
+function viewPdf(fileId, title, getter){
   showModal(esc(title), '<div id="pdfPages"><div class="empty">Loading…</div></div>', '<button class="btn ghost" id="pdfDl" disabled>Download</button><button class="btn" onclick="closeModal()">Close</button>', true);
   loadPdfJs().then(function(){
-    call('hsGetPdf', [fileId], function(r){
+    (getter || function(ok, fail){ call('hsGetPdf', [fileId], ok, fail); })(function(r){
       var bin = atob(r.base64), bytes = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       var url = URL.createObjectURL(new Blob([bytes], { type:'application/pdf' }));
       var dl = $('pdfDl'); if (dl) { dl.disabled = false; dl.onclick = function(){ var a = document.createElement('a'); a.href = url; a.download = r.name; document.body.appendChild(a); a.click(); a.remove(); }; }
@@ -1096,7 +1097,7 @@ function blankForm(){
   var d = new Date(), pad = function(n){ return ('0' + n).slice(-2); };
   return { name:'', client:'', site:'', date: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()),
     assessor: H.assessors.indexOf(personName(S.user.email)) > -1 ? personName(S.user.email) : (H.assessors[0] || ''),
-    supervisor:'', certs:[], templateId:'', emailNow:true };
+    supervisor:'', certs:[], templateId:'', emailNow:true, project:'', projNew:'', division:'' };
 }
 function editJob(){
   var j = hsJob(H.open);
@@ -1106,7 +1107,7 @@ function editJob(){
   closeJob(); go('ramsnew', { keep:true });
 }
 VIEWS.ramsnew = {
-  enter: function(o){ if (!o.keep) { H.edit = null; H.form = blankForm(); H.pick.ras = []; H.pick.coshh = []; H.pick.ops = []; H.pick.opsNew = []; } },
+  enter: function(o){ if (!o.keep) { HP_PROJ.manual = false; HP_PROJ.divManual = false; HP_PROJ.data = null; HP_PROJ.forClient = null; H.edit = null; H.form = blankForm(); H.pick.ras = []; H.pick.coshh = []; H.pick.ops = []; H.pick.opsNew = []; H.linkTo = null; if (o.pre) ramsPrefill(o.pre); } },
   render: function(){
     if (!H.form) { H.form = blankForm(); H.pick.ras = []; H.pick.coshh = []; H.pick.ops = []; H.pick.opsNew = []; }
     var f = H.form, editing = !!H.edit;
@@ -1115,15 +1116,18 @@ VIEWS.ramsnew = {
     var coshh = H.library.filter(function(d){ return d.type === 'COSHH'; }).map(function(d){ return d.name; });
     var active = H.team.filter(function(t){ return t.active; });
     var companies = (typeof C !== 'undefined') ? Object.keys(cCompanies(C.list)).filter(function(c){ return c !== '(No company)'; }).sort() : [];
+    if (!editing && H.projects && HP_PROJ.clients) companies = HP_PROJ.clients.concat(companies.filter(function(c){ return HP_PROJ.clients.indexOf(c) < 0; }));
     var assessors = H.assessors.slice(); if (f.assessor && assessors.indexOf(f.assessor) < 0) assessors.push(f.assessor);
     function inp(k, label, ph, extra){ return '<div class="field"><label>' + label + '</label><input type="text" data-f="' + k + '" value="' + esc(f[k]) + '" placeholder="' + esc(ph || '') + '"' + (extra || '') + '></div>'; }
     return '<h1>' + (editing ? 'Edit RAMS' : 'Create RAMS') + '</h1><p class="sub">' + (editing ? 'Changes rebuild the Client RAMS PDF.' : 'Creates the job folder, the Client RAMS PDF and a personal signing link for each operative.') + '</p>' + hsSetupNotice() +
+      (!editing && H.linkTo ? '<div class="notice">Filled in from the planner job <b>' + esc(H.linkTo.name) + '</b>. The RAMS will be linked to that job when you create it.</div>' : '') +
       '<div class="card fcard"><h3>Job</h3><div class="fgrid">' +
         inp('name', 'Job name *', 'e.g. Kier Glasgow Welfare') +
         '<div class="field"><label>Job date</label><input type="date" data-f="date" value="' + esc(f.date) + '"></div>' +
         inp('client', 'Client *', 'e.g. Kier', ' list="hsCo"') + '<datalist id="hsCo">' + companies.map(function(c){ return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>' +
         inp('site', 'Site *', 'e.g. Glasgow, Cabin 2') +
-      '</div><div class="small muted">The job name is used for the folder and the PDFs. It must be different from other RAMS.</div></div>' +
+      '</div>' + (!editing && H.projects ? '<div id="hsProj">' + projBox() + '</div>' : '') +
+      '<div class="small muted">The job name is used for the folder and the PDFs. It must be different from other RAMS.</div></div>' +
       '<div class="card fcard"><h3>People</h3><div class="fgrid">' +
         '<div class="field"><label>Assessor</label><select data-f="assessor">' + assessors.map(function(a){ return '<option' + (f.assessor === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select></div>' +
         '<div class="field"><label>Supervisor</label><select data-f="supervisor"><option value="">(Choose)</option>' + active.concat(f.supervisor && !active.some(function(t){ return t.name === f.supervisor; }) ? [{ name:f.supervisor }] : []).map(function(t){ return '<option' + (f.supervisor === t.name ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></div>' +
@@ -1145,13 +1149,90 @@ VIEWS.ramsnew = {
     if ($('emailNow')) $('emailNow').onchange = function(e){ H.form.emailNow = e.target.checked; };
     $('fcancel').onclick = function(){ var id = H.edit; H.form = null; H.edit = null; go('rams'); if (id) openJob(id); };
     $('fgo').onclick = submitForm;
+    if (!H.edit && H.projects) {
+      var cl = document.querySelector('[data-f="client"]'), nm = document.querySelector('[data-f="name"]');
+      cl.addEventListener('input', function(){ HP_PROJ.divManual = false; clearTimeout(HP_PROJ.t); HP_PROJ.t = setTimeout(projFetch, 450); });
+      nm.addEventListener('input', function(){ clearTimeout(HP_PROJ.t2); HP_PROJ.t2 = setTimeout(drawProj, 300); });
+      if (!HP_PROJ.clients || (H.form.client.trim() && HP_PROJ.forClient !== H.form.client.trim())) projFetch(); else bindProj();
+    }
   }
 };
+
+/* ---------- where the RAMS folder goes: the client's project folder on the shared drive ---------- */
+var HP_PROJ = { clients:null, data:null, forClient:null, loading:false, manual:false, divManual:false, t:null, t2:null };
+function projNorm(s){ return String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim(); }
+function projFolderName(n){ return String(n || '').replace(/[\\/:*?"<>|#%]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s/g, '_'); }
+function projFetch(){
+  var client = (H.form && H.form.client || '').trim(), div = HP_PROJ.divManual ? H.form.division : '';
+  HP_PROJ.loading = true; HP_PROJ.forClient = client; HP_PROJ.manual = false; drawProj();
+  hsCall('hsProjectFolders', [client, div], function(x){
+    if (HP_PROJ.forClient !== client) return;   // typed on meanwhile
+    HP_PROJ.loading = false; HP_PROJ.data = x || {}; if (x && x.clients) HP_PROJ.clients = x.clients;
+    if (x && x.division) H.form.division = x.division;
+    var dl = $('hsCo'); if (dl && HP_PROJ.clients) dl.innerHTML = HP_PROJ.clients.map(function(c){ return '<option value="' + esc(c) + '">'; }).join('');
+    drawProj();
+  }, function(e){ HP_PROJ.loading = false; HP_PROJ.data = { error: e.message || String(e) }; drawProj(); });
+}
+/** The project the job name points at: "BAM Madras College" with client BAM → "Madras College". */
+function projGuess(){
+  var f = H.form, d = HP_PROJ.data || {}, name = projNorm(f.name), cl = projNorm(d.client || f.client);
+  var rest = cl && name.indexOf(cl + ' ') === 0 ? name.slice(cl.length + 1) : name;
+  var best = null;
+  (d.projects || []).forEach(function(p){
+    var n = projNorm(p.name); if (!n) return;
+    var score = n === rest ? 1000 : (rest.indexOf(n) > -1 || n.indexOf(rest) > -1) && rest ? n.length : 0;
+    if (score && (!best || score > best.score)) best = { p:p, score:score };
+  });
+  var words = f.name.trim().split(/\s+/), cw = (d.client || f.client).trim().split(/\s+/).length;
+  var restRaw = cl && name.indexOf(cl + ' ') === 0 ? words.slice(cw).join(' ') : f.name.trim();
+  return { match: best && best.p, rest: restRaw };
+}
+function projBox(){
+  var f = H.form, d = HP_PROJ.data;
+  var head = '<div class="field" style="margin-top:12px"><label>Project folder *</label>';
+  var divs = (d && d.divisions) || [];
+  if (d && !d.error && divs.length && HP_PROJ.forClient === f.client.trim() && !HP_PROJ.loading) {
+    var found = d.found || [];
+    var note = !f.client.trim() ? '' : found.length > 1 ? '<div class="small" style="margin-top:6px;color:#8A4B06">' + esc(f.client.trim()) + ' has folders in ' + found.length + ' divisions. Check this is the right one.</div>' :
+      found.length === 0 ? '<div class="small muted" style="margin-top:6px">' + esc(f.client.trim()) + ' is not in any division yet: a client folder will be made in the one chosen.</div>' : '';
+    head = '<div class="field" style="margin-top:12px"><label>Division *</label><select id="projDiv">' + divs.map(function(v){
+      return '<option value="' + esc(v.id) + '"' + (f.division === v.id ? ' selected' : '') + '>' + esc(v.name) + (found.indexOf(v.id) > -1 ? ' ✓' : '') + '</option>'; }).join('') + '</select>' + note + '</div>' + head;
+  }
+  if (!f.client.trim()) return head + '<div class="small muted">Enter the client to find its project folder on the shared drive.</div></div>';
+  if (HP_PROJ.loading || !d || HP_PROJ.forClient !== f.client.trim()) return head + '<div class="small muted">Looking for ' + esc(f.client.trim()) + '\'s project folders…</div></div>';
+  if (d.error) return head + '<div class="error">' + esc(d.error) + '</div></div>';
+  if (!HP_PROJ.manual) {
+    var g = projGuess();
+    if (g.match) { f.project = g.match.id; } else { f.project = '__new__'; f.projNew = g.rest; }
+  }
+  var opts = (d.projects || []).map(function(p){ return '<option value="' + esc(p.id) + '"' + (f.project === p.id ? ' selected' : '') + '>' + esc(p.path) + '</option>'; }).join('');
+  var isNew = f.project === '__new__' || !f.project;
+  var sel = '<select id="projSel">' + opts + '<option value="__new__"' + (isNew ? ' selected' : '') + '>+ New project folder…</option></select>';
+  var newIn = isNew ? '<input type="text" id="projNew" style="margin-top:8px" placeholder="New project folder name, e.g. Madras College" value="' + esc(f.projNew) + '">' : '';
+  var year = String(new Date().getFullYear()), useYear = (d.years || []).indexOf(year) > -1;
+  var proj = isNew ? (useYear ? year + ' › ' : '') + esc(f.projNew.trim() || '…') + ' <b>(new)</b>' : esc(((d.projects || []).filter(function(p){ return p.id === f.project; })[0] || {}).path || '');
+  var divName = ((d.divisions || []).filter(function(v){ return v.id === f.division; })[0] || {}).name || 'Shared drive';
+  var where = esc(divName) + ' › ' + esc(d.client || f.client.trim()) + (d.client ? '' : ' <b>(new client folder)</b>') + ' › ' + proj + ' › ' + esc(projFolderName(f.name) || '…');
+  return head + sel + newIn + '<div class="small muted" style="margin-top:8px">Saves to: ' + where + '</div></div>';
+}
+function drawProj(){ var b = $('hsProj'); if (!b || !H.form) return; b.innerHTML = projBox(); bindProj(); }
+function bindProj(){
+  var s = $('projSel'), n = $('projNew');
+  var dv = $('projDiv');
+  if (dv) dv.onchange = function(){ HP_PROJ.divManual = true; H.form.division = dv.value; projFetch(); };
+  if (s) s.onchange = function(){ HP_PROJ.manual = true; H.form.project = s.value; if (s.value === '__new__' && !H.form.projNew) H.form.projNew = projGuess().rest; drawProj(); };
+  if (n) n.oninput = function(){ HP_PROJ.manual = true; H.form.projNew = n.value; var w = document.querySelector('#hsProj .small.muted'); if (w) { var pos = n.selectionStart; drawProj(); var m = $('projNew'); if (m) { m.focus(); m.setSelectionRange(pos, pos); } } };
+}
 function submitForm(){
   var f = H.form, b = $('fgo');
   var payload = { name:f.name, client:f.client, site:f.site, date:f.date, assessor:f.assessor, supervisor:f.supervisor, certs:f.certs, templateId:f.templateId, ras:H.pick.ras, coshh:H.pick.coshh };
   var missing = [];
   if (!f.name.trim()) missing.push('job name'); if (!f.client.trim()) missing.push('client'); if (!f.site.trim()) missing.push('site'); if (!f.templateId) missing.push('method statement');
+  if (!H.edit && H.projects) {
+    if (f.project && f.project !== '__new__') payload.project = { id:f.project };
+    else if (f.projNew && f.projNew.trim()) payload.project = { division:f.division, name:f.projNew.trim() };
+    else missing.push('project folder');
+  }
   if (missing.length) { $('ferr').innerHTML = '<div class="error">Please add the ' + missing.join(', ') + '.</div>'; return; }
   $('ferr').innerHTML = '';
   b.disabled = true;
@@ -1164,11 +1245,36 @@ function submitForm(){
     b.textContent = 'Creating the folder and PDF… (this can take up to a minute)';
     hsCall('hsCreateJob', [payload], function(r){
       H.form = null; hsLoad(r.data); go('rams'); openJob(r.id);
+      if (H.linkTo) ramsLinkBack(H.linkTo, r.id);
       var m = 'RAMS created';
       if (r.emailed) { if (r.emailed.sent.length) m += '. Links emailed to ' + r.emailed.sent.length; if (r.emailed.noEmail.length) m += '. Send the others by WhatsApp or text'; }
       toast(m);
     }, function(e){ b.disabled = false; b.textContent = 'Create RAMS'; $('ferr').innerHTML = '<div class="error">' + esc(e.message) + '</div>'; });
   }
+}
+
+/* A RAMS started from a planner job (Jobs › job › + Create RAMS): pre = { jobId, name, client, site, date, crew:[staffId] } */
+function ramsPrefill(pre){
+  var f = H.form;
+  f.name = pre.name || ''; f.client = pre.client || ''; f.site = pre.site || '';
+  if (pre.date) f.date = pre.date;
+  H.pick.ops = (pre.crew || []).map(function(id){ return H.team.filter(function(t){ return t.active && t.staffId && t.staffId === id; })[0]; })
+    .filter(Boolean).map(function(t){ return t.name; }).filter(function(n, i, a){ return a.indexOf(n) === i; });
+  H.linkTo = { id:pre.jobId, name:pre.name };
+}
+/** The planner jobs this RAMS is linked to (when the Jobs data is loaded). */
+function ramsPlannerJobs(r){
+  if (typeof J === 'undefined' || !J.data) return '';
+  var js = J.data.jobs.filter(function(o){ return (o.rams || []).indexOf(r.id) > -1; });
+  return js.length ? '<div class="small muted" style="margin-top:8px">Planner job: ' + js.map(function(o){
+    return '<a href="#" onclick="closeJob();go(\'job\',{id:\'' + esc(o.id) + '\'});return false">' + esc(o.name) + '</a>'; }).join(', ') + '</div>' : '';
+}
+function ramsLinkBack(job, ramsId){
+  H.linkTo = null;
+  var j = typeof jobFind === 'function' ? jobFind(job.id) : null;
+  var ids = (j ? j.rams : []).concat([ramsId]);
+  call('jobLinkRams', [job.id, ids], function(x){ if (typeof J !== 'undefined') J.data = x; toast('RAMS created and linked to ' + job.name); },
+    function(e){ toast('RAMS created, but not linked to the job: ' + (e.message || e)); });
 }
 
 /* ---------- library ---------- */
@@ -2006,6 +2112,226 @@ function holAdminRun(btn, fn){
 </script>
 
 <style>
+  .nsl .row{cursor:pointer}
+  .ns-st{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:#f2f3f5;color:var(--muted);white-space:nowrap}
+  .ns-st.Sent,.ns-st.Opened{background:var(--navy-soft);color:var(--navy)}
+  .ns-st.In{background:#fff4dc;color:#8a5a00}
+  .ns-st.Submitted{background:var(--teal-soft);color:var(--teal-dark)}
+  .ns-st.Added{background:#e8f5e9;color:#1e6b33}
+  .ns-st.Cancelled{background:#fdecea;color:#9B1C14}
+  .ns-docs label{display:flex;gap:8px;align-items:center;font-size:14px;padding:4px 0}
+  .ns-steps{list-style:none;margin:6px 0 0;padding:0;font-size:13px}
+  .ns-steps li{padding:3px 0;color:var(--muted)} .ns-steps li.on{color:var(--text,#1d2433)} .ns-steps li.on:before{content:'✓ ';color:var(--teal-dark);font-weight:700}
+  .ns-steps li:not(.on):before{content:'○ '}
+  .ns-ans h4{margin:16px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .ns-ans .kv{margin:0}
+  .ns-photos{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+</style>
+
+<script>
+/* ================= NEW STARTERS (Staff > New starters, Staff Admins) ================= */
+var NS = { data:null, error:'', loading:false, q:'', show:'open', open:null, detail:null };
+STAFF_ICONS.starter = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M19 8v6M16 11h6"/></svg>';
+
+(function(){
+  var was = VIEWS.staffInit && VIEWS.staffInit.init;
+  VIEWS.staffInit = { init: function(d){
+    if (was) was(d);
+    if (roleIn('staff') === 'Admin' && !NAV.staff.some(function(n){ return n.v === 'starters'; }))
+      NAV.staff.splice(1, 0, { v:'starters', label:'New starters', icon:STAFF_ICONS.starter, blurb:'Start forms filled in and signed on their phone' });
+  }};
+})();
+
+function nsLoad(msg){
+  NS.loading = true;
+  call('startersData', [], function(x){ NS.data = x; NS.error = ''; NS.loading = false; nsRedraw(); if (msg) toast(msg); },
+    function(e){ NS.error = e.message || String(e); NS.loading = false; nsRedraw(); });
+}
+function nsRedraw(){ if (S.view === 'starters') render(); if (NS.open && $('sdrawer') && $('sdrawer').classList.contains('open') && $('nsDrawer')) nsShow(NS.open); }
+function nsFind(id){ return NS.data && NS.data.list.filter(function(s){ return s.id === id; })[0]; }
+function nsName(s){ return s.first + ' ' + s.surname; }
+function nsWhen(iso){ return iso ? new Date(iso).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) + ' ' + new Date(iso).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }) : ''; }
+function nsBadge(s){ return '<span class="ns-st ' + esc(s.status.split(' ')[0]) + '">' + esc(s.expired && s.status !== 'Cancelled' ? 'Link expired' : s.status) + '</span>'; }
+function nsWa(phone){
+  var n = String(phone || '').replace(/[^\d+]/g, '');
+  if (/^\+/.test(n)) return n.slice(1);
+  if (/^00/.test(n)) return n.slice(2);
+  if (/^0\d{9,10}$/.test(n)) return '44' + n.slice(1);
+  return n;
+}
+function nsMessage(s){ return 'Hi ' + s.first + ', welcome to ' + S.org + '! Please fill in and sign your start forms before you start. It takes about 15 minutes on your phone. Have your bank details, National Insurance number and your passport or driving licence handy. This link is just for you: ' + s.link; }
+
+/* ---------- list ---------- */
+VIEWS.starters = {
+  enter: function(){ nsLoad(); },
+  render: function(){
+    var head = '<h1>New starters</h1><p class="sub">Send a new starter their start forms. They fill them in and sign on their phone, and you add them to Staff.</p>';
+    if (roleIn('staff') !== 'Admin') return head + '<div class="card empty">Only Staff Admins can see new starters.</div>';
+    if (NS.error) return head + '<div class="warn">' + esc(NS.error) + '</div>';
+    var x = NS.data;
+    if (!x) return head + '<div class="card empty">Loading…</div>';
+    var q = NS.q.toLowerCase();
+    var list = x.list.filter(function(s){
+      var done = s.status === 'Added to staff' || s.status === 'Cancelled';
+      if (NS.show === 'open' && done) return false;
+      return !q || (nsName(s) + ' ' + s.position + ' ' + s.phone + ' ' + s.email).toLowerCase().indexOf(q) > -1;
+    });
+    var opt = function(v, l){ return '<option value="' + v + '"' + (NS.show === v ? ' selected' : '') + '>' + l + '</option>'; };
+    return head + (x.pageReady ? '' : '<div class="notice">The start page link isn\'t set yet (SETTINGS.STARTERS.PAGE_URL).</div>') +
+      '<div class="btns" style="margin-bottom:14px"><button class="btn teal" onclick="nsEdit(\'\')">+ New starter</button></div>' +
+      '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="nsq" placeholder="Search name, position, phone…" value="' + esc(NS.q) + '"></div>' +
+      '<select id="nsshow">' + opt('open', 'Not on Staff yet') + opt('all', 'All') + '</select><span class="count">' + list.length + '</span></div>' +
+      (list.length ? '<table class="dir nsl"><thead><tr><th>Name</th><th class="hm">Position</th><th class="hm">Starts</th><th>Status</th><th class="hm">Last activity</th></tr></thead><tbody>' +
+        list.map(function(s){
+          var last = s.submittedAt || s.updatedAt || s.openedAt || s.sentAt || s.createdAt;
+          return '<tr class="row" onclick="nsShow(\'' + esc(s.id) + '\')"><td><div class="nm">' + esc(nsName(s)) + '</div><div class="rl">' + esc(s.phone || s.email) + '</div></td>' +
+            '<td class="hm">' + esc(s.position) + '</td><td class="hm">' + (s.start ? esc(staffDay(s.start)) : '') + '</td><td>' + nsBadge(s) + '</td><td class="hm small muted">' + esc(nsWhen(last)) + '</td></tr>';
+        }).join('') + '</tbody></table>'
+        : '<div class="card empty">' + (x.list.length ? 'Nobody here.' : 'No new starters yet. Use <b>+ New starter</b>.') + '</div>');
+  },
+  bind: function(){
+    if (!$('nsq')) return;
+    $('nsq').addEventListener('input', function(e){ NS.q = e.target.value; var p = e.target.selectionStart; render(); var i = $('nsq'); i.focus(); i.setSelectionRange(p, p); });
+    $('nsshow').onchange = function(e){ NS.show = e.target.value; render(); };
+  }
+};
+
+/* ---------- add / edit ---------- */
+function nsEdit(id){
+  var s = id ? nsFind(id) : { first:'', surname:'', phone:'', email:'', position:'', rate:'', start:'', docs:NS.data.order.slice(1) };
+  var f = function(label, key, type, ph){ return '<div class="field"><label>' + label + '</label><input type="' + (type || 'text') + '" id="ns_' + key + '" value="' + esc(s[key] || '') + '" placeholder="' + esc(ph || '') + '"></div>'; };
+  var roles = (typeof T !== 'undefined' && T.roles) || [];
+  openStaffDrawer(staffHead(id ? 'Change details' : 'New starter', id ? nsName(s) : 'They get a personal link to fill in and sign their start forms') + '<div class="db">' +
+    '<div class="sgrid">' + f('First name', 'first') + f('Surname', 'surname') + '</div>' +
+    '<div class="sgrid">' + f('Mobile (for WhatsApp)', 'phone', 'tel', 'e.g. 07700 900123') + f('Email', 'email', 'email') + '</div>' +
+    '<h3 style="margin:16px 0 8px">For office use</h3>' +
+    '<div class="field"><label>Position</label><input type="text" id="ns_position" list="nsroles" value="' + esc(s.position) + '" placeholder="e.g. Operative"><datalist id="nsroles">' + roles.map(function(r){ return '<option value="' + esc(r) + '">'; }).join('') + '</datalist></div>' +
+    '<div class="sgrid">' + f('Rate of pay (£ per hour)', 'rate', 'text', 'e.g. 12.60') + f('Start date', 'start', 'date') + '</div>' +
+    '<h3 style="margin:16px 0 4px">Documents to fill in</h3><div class="small muted" style="margin-bottom:6px">The Starter Form is always included.</div><div class="ns-docs">' +
+    NS.data.order.slice(1).map(function(k){ return '<label><input type="checkbox" data-doc="' + k + '"' + (s.docs.indexOf(k) > -1 ? ' checked' : '') + '> ' + esc(NS.data.titles[k]) + '</label>'; }).join('') + '</div>' +
+    '<div class="error hide" id="nserr"></div></div>' +
+    '<div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="nsgo">' + (id ? 'Save' : 'Add and get the link') + '</button></div>');
+  $('nsgo').onclick = function(){
+    var v = function(k){ return $('ns_' + k).value; };
+    var docs = Array.prototype.filter.call(document.querySelectorAll('[data-doc]'), function(c){ return c.checked; }).map(function(c){ return c.getAttribute('data-doc'); });
+    staffBusy('nsgo', 'Saving…');
+    call('starterSave', [id, { first:v('first'), surname:v('surname'), phone:v('phone'), email:v('email'), position:v('position'), rate:v('rate'), start:v('start'), docs:docs }], function(x){
+      NS.data = x; render(); nsShow(x.savedId); toast(id ? 'Saved' : 'Added. Now send them the link');
+    }, function(e){ staffBusy('nsgo'); var er = $('nserr'); er.textContent = e.message; er.classList.remove('hide'); });
+  };
+}
+
+/* ---------- one starter ---------- */
+function nsShow(id){
+  var s = nsFind(id); if (!s) return;
+  if (NS.open !== id) NS.detail = null;
+  NS.open = id;
+  var kv = function(k, v){ return '<div class="k">' + esc(k) + '</div><div class="v">' + (v || '<span class="muted">–</span>') + '</div>'; };
+  var steps = [['Added', s.createdAt], ['Link sent', s.sentAt], ['Opened', s.openedAt], ['Signed and sent', s.submittedAt], ['Induction countersigned', s.countersignedAt], ['Added to Staff', s.staffId ? 'x' : '']];
+  var h = staffHead(nsName(s), [s.position, s.start ? 'starts ' + staffDay(s.start) : ''].filter(Boolean).join(' · ')) + '<div class="db" id="nsDrawer">' +
+    '<div style="margin-bottom:12px">' + nsBadge(s) + '</div>';
+
+  if (s.link) {
+    var wa = nsWa(s.phone);
+    h += '<div class="card" style="margin-bottom:14px"><h3>Send the link</h3>' + (s.expired ? '<div class="warn" style="margin-bottom:8px">This link has expired. Add them again for a new one.</div>' : '') +
+      '<div class="btns">' + (wa ? '<a class="btn wa xs" target="_blank" rel="noopener" href="https://wa.me/' + esc(wa) + '?text=' + encodeURIComponent(nsMessage(s)) + '" onclick="nsSent(\'' + esc(s.id) + '\')">WhatsApp</a>' : '') +
+      (s.email ? '<button class="btn ghost xs" id="nsmail" onclick="nsEmail(\'' + esc(s.id) + '\')">Email</button>' : '') +
+      '<button class="btn ghost xs" onclick="nsCopy(\'' + esc(s.id) + '\')">Copy link</button></div>' +
+      (s.status === 'In progress' ? '<p class="small muted" style="margin:10px 0 0">They\'ve started: ' + (s.missing ? s.missing + ' answers still to fill in.' : 'everything is filled in, they just need to sign.') + ' Last saved ' + esc(nsWhen(s.updatedAt)) + '.</p>' : '') + '</div>';
+  }
+
+  if (s.submittedAt) {
+    h += '<div class="card" style="margin-bottom:14px"><h3>Start pack</h3><div class="btns">' +
+      (s.pdf ? '<button class="btn teal xs" onclick="nsPdf(\'' + esc(s.id) + '\')">View signed PDF</button>' : '<span class="small muted">No PDF yet.</span>') +
+      '<button class="btn ghost xs" onclick="nsAnswers(\'' + esc(s.id) + '\')">Answers and photos</button>' +
+      (s.folder && S.user.owner ? '<a class="btn ghost xs" target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/' + esc(s.folder) + '">Open folder</a>' : '') + '</div>' +
+      '<p class="small muted" style="margin:10px 0 0">Signed ' + esc(nsWhen(s.submittedAt)) + ' · ' + s.photos + (s.photos === 1 ? ' photo' : ' photos') + '. Check the right to work originals (in person, video call or the share code) before they start.</p>' +
+      '<div class="btns" style="margin-top:12px">' +
+      (s.docs.indexOf('induction') > -1 && !s.countersignedAt ? '<button class="btn xs" id="nscs" onclick="nsCountersign(\'' + esc(s.id) + '\')">Countersign induction</button>' : '') +
+      (!s.staffId ? '<button class="btn teal xs" id="nsadd" onclick="nsToStaff(\'' + esc(s.id) + '\')">Add to Staff</button>' : '<button class="btn ghost xs" onclick="closeStaffDrawer();go(\'staffp\',{id:\'' + esc(s.staffId) + '\'})">Open on Staff (' + esc(s.staffId) + ')</button>') +
+      '<button class="link small" id="nsrb" onclick="nsRebuild(\'' + esc(s.id) + '\')">Rebuild PDF</button></div>' +
+      (s.countersignedAt ? '<p class="small muted" style="margin:8px 0 0">Induction countersigned by ' + esc(s.countersignedBy) + ', ' + esc(nsWhen(s.countersignedAt)) + '.</p>' : '') +
+      '<div id="nsAns"></div></div>';
+  }
+
+  h += '<div class="card"><h3>Details</h3><div class="kv">' + kv('Mobile', esc(s.phone)) + kv('Email', esc(s.email)) + kv('Position', esc(s.position)) +
+    kv('Rate of pay', s.rate ? '£' + esc(s.rate) + ' per hour' : '') + kv('Start date', s.start ? esc(staffDay(s.start)) : '') +
+    kv('Documents', esc(s.docs.map(function(k){ return NS.data.titles[k]; }).join(', '))) + '</div>' +
+    '<ul class="ns-steps">' + steps.map(function(p){ return '<li class="' + (p[1] ? 'on' : '') + '">' + esc(p[0]) + (p[1] && p[1] !== 'x' ? ' · ' + esc(nsWhen(p[1])) : '') + '</li>'; }).join('') + '</ul></div>';
+
+  h += '</div><div class="df">' + (s.status !== 'Cancelled' && !s.staffId ? '<button class="btn danger" style="margin-right:auto" onclick="nsCancel(\'' + esc(s.id) + '\')">Cancel</button>' : '<span style="margin-right:auto"></span>') +
+    (!s.submittedAt && s.status !== 'Cancelled' ? '<button class="btn ghost" onclick="nsEdit(\'' + esc(s.id) + '\')">Change details</button>' : '') +
+    '<button class="btn" onclick="closeStaffDrawer()">Close</button></div>';
+  openStaffDrawer(h);
+  if (NS.detail && NS.detail.id === id) nsDrawAnswers();
+}
+function nsAfter(x, msg){ NS.data = x; render(); if (NS.open) nsShow(NS.open); if (msg) toast(msg); }
+function nsSent(id){ call('starterSent', [id], function(x){ nsAfter(x); }); }
+function nsEmail(id){ staffBusy('nsmail', 'Sending…'); call('starterEmail', [id], function(x){ nsAfter(x, 'Link emailed'); }, function(){ staffBusy('nsmail'); }); }
+function nsCopy(id){
+  var s = nsFind(id), t = nsMessage(s);
+  var done = function(){ toast('Message with the link copied'); nsSent(id); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function(){ prompt('Copy this message:', t); nsSent(id); });
+  else { prompt('Copy this message:', t); nsSent(id); }
+}
+function nsCancel(id){
+  var s = nsFind(id);
+  if (!confirm('Cancel ' + nsName(s) + '\'s start forms? Their link will stop working.')) return;
+  call('starterCancel', [id], function(x){ nsAfter(x, 'Cancelled'); });
+}
+function nsCountersign(id){
+  if (!confirm('Countersign ' + nsName(nsFind(id)) + '\'s induction as ' + personName(S.user.email) + '? This adds your name to the induction form in the PDF.')) return;
+  staffBusy('nscs', 'Countersigning…'); call('starterCountersign', [id], function(x){ nsAfter(x, 'Induction countersigned'); }, function(){ staffBusy('nscs'); });
+}
+function nsRebuild(id){ staffBusy('nsrb', 'Rebuilding…'); call('starterRebuild', [id], function(x){ nsAfter(x, 'PDF rebuilt'); }, function(){ staffBusy('nsrb'); }); }
+function nsToStaff(id){
+  var s = nsFind(id);
+  if (!confirm('Add ' + nsName(s) + ' to Staff?\n\nTheir details, address, date of birth, NI number and next of kin go on their Staff profile. Their bank and health answers are then cleared from the starters list: they stay in the signed PDF.')) return;
+  staffBusy('nsadd', 'Adding…');
+  call('starterToStaff', [id], function(x){
+    nsAfter(x, 'Added to Staff as ' + x.staffId + (x.staffWarning ? '. ' + x.staffWarning : ''));
+    if (typeof staffFetch === 'function') staffFetch();
+  }, function(){ staffBusy('nsadd'); });
+}
+function nsPdf(id){
+  var s = nsFind(id);
+  viewPdf(s.pdf, nsName(s) + ' – Start pack', function(ok, fail){ call('starterFile', [id, s.pdf], ok, fail); });
+}
+function nsAnswers(id){
+  var b = $('nsAns'); if (b) b.innerHTML = '<div class="muted small" style="margin-top:12px">Loading…</div>';
+  call('starterDetail', [id], function(x){ NS.detail = x; nsDrawAnswers(); });
+}
+function nsPhoto(id, fileId, name){
+  if (/\.pdf$/i.test(name)) { viewPdf(fileId, name, function(ok, fail){ call('starterFile', [id, fileId], ok, fail); }); return; }
+  showModal(esc(name), '<div id="nsImg" class="empty">Loading…</div>', '<button class="btn" onclick="closeModal()">Close</button>', true);
+  call('starterFile', [id, fileId], function(r){ var b = $('nsImg'); if (b) b.outerHTML = '<img src="data:' + esc(r.mime) + ';base64,' + r.base64 + '" style="max-width:100%;display:block;margin:0 auto">'; });
+}
+function nsDrawAnswers(){
+  var x = NS.detail, b = $('nsAns'); if (!x || !b) return;
+  var d = x.data, yn = function(v){ return v === 'yes' ? 'Yes' : v === 'no' ? 'No' : ''; };
+  var kv = function(rows){ return '<div class="kv">' + rows.filter(function(r){ return r[1] !== undefined && r[1] !== ''; }).map(function(r){ return '<div class="k">' + esc(r[0]) + '</div><div class="v">' + esc(r[1]) + '</div>'; }).join('') + '</div>'; };
+  var sec = function(t, rows){ return '<h4>' + esc(t) + '</h4>' + kv(rows); };
+  var html = '<div class="ns-ans">' +
+    sec('Their details', [['Known as', d.knownAs], ['Date of birth', d.dob ? staffDay(d.dob) : ''], ['NI number', d.ni], ['Email', d.email], ['Address', [d.address, d.postcode].filter(Boolean).join(', ')], ['Mobile', d.mobile], ['Home phone', d.homePhone]]) +
+    sec('Next of kin', [['Name', d.kinName], ['Relationship', d.kinRel], ['Address', [d.kinAddress, d.kinPostcode].filter(Boolean).join(', ')], ['Mobile', d.kinMobile], ['Home', d.kinHome], ['Work', d.kinWork]]) +
+    (d.scrubbed ? '<h4>Bank and health</h4><p class="small muted">Cleared when they were added to Staff. They are in the signed PDF.</p>' :
+      sec('Bank', [['Bank', d.bankName], ['Account holder', d.bankHolder], ['Sort code', d.sortCode], ['Account number', d.accountNo]]) +
+      sec('Health', [['Back strain', yn(d.backStrain)], ['Registered disabled', yn(d.disabled) + (d.disabledNo ? ' (' + d.disabledNo + ')' : '')], ['General health', d.generalHealth],
+        ['Criminal convictions', yn(d.convicted) + (d.convictionDetails ? ': ' + d.convictionDetails : '')], ['Days absent (3 years)', d.absenceDays],
+        ['Medication', yn(d.medication) + (d.medicationDetails ? ': ' + d.medicationDetails : '')], ['Hospital (3 years)', yn(d.hospital) + (d.hospitalWhy ? ': ' + d.hospitalWhy : '')],
+        ['Condition affecting work', yn(d.condition) + (d.conditionDetails ? ': ' + d.conditionDetails : '')], ['Disability', yn(d.disability) + (d.disabilityDetails ? ': ' + d.disabilityDetails : '')]])) +
+    sec('Right to work', [['British or Irish', yn(d.ukIrish)], ['Country of birth', d.birthCountry], ['Citizenship', d.citizenship], ['Share code', String(d.shareCode || '').toUpperCase()]]) +
+    sec('Tax (Starter Checklist)', [['Gender', d.gender], ['Has a P45', yn(d.hasP45)], ['Statement', d.statement], ['Student loan', yn(d.studentLoan) + (d.slPlan ? ' · ' + d.slPlan : '')], ['Postgraduate loan', yn(d.pgLoan)]]) +
+    sec('Agreed', [['48 hour opt-out', d.optout === 'yes' ? 'Opted out' : d.optout === 'no' ? 'Did not opt out' : '']]) +
+    '<h4>Photos</h4>' + (x.photos.length ? '<div class="ns-photos">' + x.photos.map(function(p){ return '<button class="btn ghost xs" onclick="nsPhoto(\'' + esc(x.id) + '\',\'' + esc(p.id) + '\',\'' + esc(p.name).replace(/'/g, '') + '\')">' + esc(p.name) + '</button>'; }).join('') + '</div>' : '<p class="small muted">None added.</p>') +
+    '</div>';
+  b.innerHTML = html;
+}
+
+/* (preview data removed by pages/build.js) */
+</script>
+
+<style>
   .abal{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
   .abal div{background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
   .abal b{display:block;font-size:22px;color:var(--navy)}
@@ -2703,6 +3029,13 @@ function emailEdit(i){
   .jpick div{padding:8px 11px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
   .jpick div:last-child{border-bottom:0}
   .jpick div.on{background:var(--teal-soft);font-weight:600}
+  .jsugw{position:relative}
+  .jsug{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(20,30,60,.12);z-index:30;max-height:260px;overflow:auto}
+  .jsug div{padding:8px 11px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px;line-height:1.3}
+  .jsug div:last-child{border-bottom:0}
+  .jsug div.on,.jsug div:hover{background:var(--teal-soft)}
+  .jsug small{display:block;color:var(--muted);font-size:12px}
+  .jphones{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 </style>
 
 <script>
@@ -2753,7 +3086,7 @@ VIEWS.jobs = {
       '<div class="card jlist" style="padding:0">' + (list.length ? list.map(function(j){
         var on = j.from <= today && j.to >= today;
         return '<div class="jr" onclick="go(\'job\',{id:\'' + esc(j.id) + '\'})"><div style="flex:1;min-width:0"><div class="jn">' + esc(j.name) + '</div>' +
-          '<div class="small muted">' + esc([j.client, j.postcode].filter(Boolean).join(' · ')) + '</div></div>' +
+          '<div class="small muted">' + esc([j.client, j.postcode].filter(Boolean).join(' · ')) + (j.rams && j.rams.length ? ' · <span style="color:var(--teal-dark)">RAMS ✓</span>' : '') + '</div></div>' +
           '<span class="badge b-' + esc(j.type) + '">' + esc(j.type) + '</span>' +
           '<div class="small" style="text-align:right;min-width:150px">' + esc(jobRange(j.from, j.to)) + '<div class="muted">' + (on ? 'On now · ' : '') + j.crew.length + (j.crew.length === 1 ? ' operative' : ' operatives') + '</div></div></div>';
       }).join('') : '<div class="empty" style="padding:20px">No jobs here yet.' + (x.admin ? ' Use <b>+ Create job</b>.' : '') + '</div>') + '</div>';
@@ -2800,9 +3133,92 @@ VIEWS.job = {
       (x.admin ? '<button class="btn teal xs" onclick="go(\'jobpickup\',{id:\'' + esc(j.id) + '\'})">Pickups &amp; messages</button>' +
         '<button class="btn xs" onclick="jobEdit(\'' + esc(j.id) + '\')">Edit</button><button class="btn danger xs" onclick="jobDel()">Delete</button>' : '') + '</div></div>' +
       '<div class="warn hide" id="jsheet" style="margin-top:12px"></div></div>' +
-      '<div class="grid two">' + details + '<div></div></div>' + crew + (typeof eqJobCard === 'function' ? eqJobCard(j) : '');
+      '<div class="grid two">' + details + jobRamsCard(j) + '</div>' + crew + (typeof eqJobCard === 'function' ? eqJobCard(j) : '');
   }
 };
+
+/* ---------- RAMS for a job (the H&S RAMS, linked by Planner Admins) ---------- */
+function jobHasHs(){ return typeof H !== 'undefined' && typeof hsJob === 'function' && roleIn('hs') !== 'None' && !!H.ready; }
+function jobNorm(s){ return String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim(); }
+function jobWords(s, skip){
+  var stop = { the:1, and:1, for:1, ltd:1, limited:1, site:1, job:1, works:1, clean:1, cleaning:1, road:1, street:1 };
+  return jobNorm(s).split(' ').filter(function(w){ return w.length > 2 && !stop[w] && (!skip || skip.indexOf(w) < 0); });
+}
+/** How well a RAMS matches a job: same client, words shared by the names/sites, same postcode. */
+function jobRamsScore(j, r){
+  var jc = jobNorm(j.client), rc = jobNorm(r.client);
+  var client = !!(jc && rc && (jc === rc || jc.indexOf(rc + ' ') === 0 || rc.indexOf(jc + ' ') === 0));
+  var skip = jobWords(j.client + ' ' + r.client);
+  var a = jobWords(j.name + ' ' + j.address, skip), b = jobWords(r.name + ' ' + r.site, skip);
+  var hit = a.filter(function(w, i){ return a.indexOf(w) === i && b.indexOf(w) > -1; }).length;
+  var pc = j.postcode.replace(/\s/g, '').toUpperCase();
+  var post = pc.length > 4 && r.site.replace(/\s/g, '').toUpperCase().indexOf(pc) > -1;
+  return { client:client, hit:hit, post:post, n:(client ? 3 : 0) + hit * 2 + (post ? 4 : 0) };
+}
+function jobRamsLinkedElsewhere(j, id){ return J.data.jobs.some(function(o){ return o.id !== j.id && o.rams.indexOf(id) > -1; }); }
+function jobRamsSuggest(j){
+  return H.jobs.filter(function(r){ return r.status !== 'Archived' && j.rams.indexOf(r.id) < 0 && !jobRamsLinkedElsewhere(j, r.id); })
+    .map(function(r){ return { r:r, s:jobRamsScore(j, r) }; })
+    .filter(function(x){ return x.s.post || (x.s.client && x.s.hit) || x.s.hit >= 2; })
+    .sort(function(a, b){ return b.s.n - a.s.n; }).slice(0, 3).map(function(x){ return x.r; });
+}
+function jobRamsRow(r, act){
+  return '<div class="li" onclick="openJob(\'' + esc(r.id) + '\')"><div class="av">' + HS_ICONS.doc.replace('<svg', '<svg width="16" height="16"') + '</div>' +
+    '<div style="flex:1;min-width:0"><div class="nm trunc">' + esc(r.name) + '</div><div class="rl trunc">' + esc([r.client, r.site].filter(Boolean).join(' · ')) + '</div>' +
+    '<div style="margin-top:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + hsBadge(r.status) + hsProgHtml(r) + '</div></div>' + (act || '') + '</div>';
+}
+function jobRamsCard(j){
+  var x = J.data, ids = j.rams || [];
+  var h = '<div class="card"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">RAMS<span style="flex:1"></span>';
+  if (!jobHasHs()) return h + '</h3><div class="muted small">' + (ids.length ? ids.length + (ids.length === 1 ? ' RAMS is' : ' RAMS are') + ' linked to this job. You need Health &amp; Safety access to open them.' : 'No RAMS linked to this job.') + '</div></div>';
+  h += (x.admin && H.jobs.length ? '<button class="btn ghost xs" style="white-space:nowrap" onclick="jobRamsPick()">Link a RAMS</button>' : '') +
+    (x.admin ? '<button class="btn teal xs" style="white-space:nowrap" onclick="jobRamsNew()">+ Create RAMS</button>' : '') + '</h3>';
+  var linked = ids.map(hsJob).filter(Boolean);
+  h += linked.length ? '<div class="list">' + linked.map(function(r){
+    return jobRamsRow(r, x.admin ? '<button class="btn ghost xs" title="Unlink from this job (the RAMS is kept)" onclick="event.stopPropagation();jobRamsSet(\'' + esc(r.id) + '\',false)">Unlink</button>' : '');
+  }).join('') + '</div>' : '<div class="muted small">No RAMS linked to this job yet.' + (x.admin ? ' Create one, or link one made already.' : '') + '</div>';
+  if (x.admin) {
+    var sug = jobRamsSuggest(j);
+    if (sug.length) h += '<div class="small muted" style="margin:14px 0 6px">' + (sug.length === 1 ? 'This RAMS looks like it\'s for this job:' : 'These RAMS look like they\'re for this job:') + '</div><div class="list">' +
+      sug.map(function(r){ return jobRamsRow(r, '<button class="btn teal xs" onclick="event.stopPropagation();jobRamsSet(\'' + esc(r.id) + '\',true)">Link</button>'); }).join('') + '</div>';
+  }
+  return h + '</div>';
+}
+function jobRamsSet(id, on, done){
+  var j = jobFind(J.open); if (!j) return;
+  var ids = j.rams.filter(function(r){ return r !== id; }); if (on) ids.push(id);
+  call('jobLinkRams', [j.id, ids], function(x){ J.data = x; render(); if (done) done(); toast(on ? 'RAMS linked' : 'RAMS unlinked'); },
+    function(e){ toast(e.message || String(e)); });
+}
+function jobRamsPick(){
+  var j = jobFind(J.open); if (!j) return;
+  openStaffDrawer(staffHead('Link a RAMS', j.name) +
+    '<div class="db"><div class="search" style="margin-bottom:10px">' + ICONS.search + '<input type="text" id="jrq" placeholder="Search RAMS, client or site…"></div>' +
+    '<label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="jrarch"> Show archived RAMS</label>' +
+    '<div class="list" id="jrlist"></div></div><div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Close</button></div>');
+  function draw(){
+    var q = jobNorm($('jrq').value), arch = $('jrarch').checked;
+    var list = H.jobs.filter(function(r){ return j.rams.indexOf(r.id) < 0 && (arch || r.status !== 'Archived') && (!q || jobNorm([r.name, r.client, r.site].join(' ')).indexOf(q) > -1); })
+      .map(function(r){ return { r:r, s:jobRamsScore(j, r).n }; })
+      .sort(function(a, b){ return b.s - a.s || (b.r.createdAt || '').localeCompare(a.r.createdAt || ''); }).slice(0, 40);
+    $('jrlist').innerHTML = list.length ? list.map(function(x){
+      var r = x.r, other = jobRamsLinkedElsewhere(j, r.id);
+      return '<div class="li" data-r="' + esc(r.id) + '"><div style="flex:1;min-width:0"><div class="nm trunc">' + esc(r.name) + '</div><div class="rl trunc">' + esc([r.client, r.site, r.date ? fmtDate(r.date) : ''].filter(Boolean).join(' · ')) + '</div>' +
+        (other ? '<div class="small muted">Also linked to another job</div>' : '') + '</div>' + hsBadge(r.status) + '<button class="btn teal xs">Link</button></div>';
+    }).join('') : '<div class="muted small">No RAMS match.</div>';
+    Array.prototype.forEach.call(document.querySelectorAll('#jrlist .li'), function(el){
+      el.onclick = function(){ var b = el.querySelector('button'); b.disabled = true; b.textContent = 'Linking…'; jobRamsSet(el.getAttribute('data-r'), true, closeStaffDrawer); };
+    });
+  }
+  $('jrq').oninput = draw; $('jrarch').onchange = draw; draw(); $('jrq').focus();
+}
+/** + Create RAMS: the Create RAMS form, filled in from this job; the new RAMS is linked to the job. */
+function jobRamsNew(){
+  var j = jobFind(J.open); if (!j) return;
+  var today = jobToday();
+  go('ramsnew', { pre:{ jobId:j.id, name:j.name, client:j.client, site:[j.address, j.postcode].filter(Boolean).join(', '),
+    date:j.from > today ? j.from : today, crew:j.crew.map(function(c){ return c.staffId; }) } });
+}
 
 /* ---------- create / edit ---------- */
 /** pre: a new job filled in from a planner project (ProjectsUI), with its source key. */
@@ -2823,11 +3239,13 @@ function jobEdit(id, pre){
     '<div class="sgrid">' + f('Postcode', 'postcode', 'text', 'e.g. G69 9LA') + '<div></div></div>' +
     '<div class="sgrid">' + f('From', 'from', 'date') + f('To', 'to', 'date') + '</div>' +
     '<div class="sgrid">' + f('Start time', 'start', 'time') + f('Finish time', 'finish', 'time') + '</div>' +
-    '<div class="sgrid">' + f('Site contact', 'contactName', 'text') + f('Contact phone', 'contactPhone', 'tel') + '</div>' +
+    '<div class="sgrid"><div class="field jsugw"><label>Site contact</label><input type="text" id="jf_contactName" autocomplete="off" value="' + esc(j.contactName || '') + '" placeholder="' + (jobContacts().length ? 'Start typing a name from the client directory' : '') + '"><div class="jsug hide" id="jcsug"></div></div>' +
+      '<div class="field"><label>Contact phone</label><input type="tel" id="jf_contactPhone" value="' + esc(j.contactPhone || '') + '"><div class="jphones" id="jcphones"></div></div></div>' +
     '<div class="field"><label>Notes (Hub only)</label><textarea id="jf_notes" rows="3">' + esc(j.notes) + '</textarea></div>' +
     '<p class="small muted">Only the job name and the operatives\' names go on the planner sheet. Everything else stays in the Hub.</p>' +
     '<div class="error hide" id="serr"></div></div>' +
     '<div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="jsave">' + (id ? 'Save' : 'Create job') + '</button></div>');
+  jobContactBind();
   $('jsave').onclick = function(){
     var v = function(k){ return $('jf_' + k).value; };
     staffBusy('jsave', 'Saving… (updating the planner)');
@@ -2839,6 +3257,58 @@ function jobEdit(id, pre){
       if (!id && pre && typeof projCreated === 'function') projCreated(x.savedId);
     }, function(e){ staffBusy('jsave'); var er = $('serr'); er.textContent = e.message; er.classList.remove('hide'); });
   };
+}
+/* ---------- site contact from the client directory ---------- */
+/** Directory contacts with a name (not the "Not relevant" ones). Empty without Client directory access. */
+function jobContacts(){
+  if (typeof C === 'undefined' || !C.list) return [];
+  return C.list.filter(function(c){ return c.name && c.type !== 'Not relevant'; });
+}
+function jobContactPhones(c){
+  var out = [], seen = {};
+  [[c.mobile, 'mobile'], [c.phone, 'office']].forEach(function(p){ var n = String(p[0] || '').trim(), k = n.replace(/\D/g, ''); if (n && !seen[k]) { seen[k] = 1; out.push({ num:n, kind:p[1] }); } });
+  return out;
+}
+/** Contacts matching what's typed: name (any word's start) or company; the job's client first. */
+function jobContactMatches(q, client){
+  q = jobNorm(q); if (!q) return [];
+  var cl = jobNorm(client);
+  return jobContacts().map(function(c){
+    var n = jobNorm(c.name), co = jobNorm(c.company);
+    var hit = n.indexOf(q) === 0 ? 3 : (' ' + n).indexOf(' ' + q) > -1 ? 2 : co && (' ' + co).indexOf(' ' + q) > -1 ? 1 : 0;
+    var same = cl && co && (co === cl || co.indexOf(cl + ' ') === 0 || cl.indexOf(co + ' ') === 0) ? 1 : 0;
+    return { c:c, n:hit ? hit + same * 4 : 0 };
+  }).filter(function(x){ return x.n; }).sort(function(a, b){ return b.n - a.n || a.c.name.localeCompare(b.c.name); }).slice(0, 8).map(function(x){ return x.c; });
+}
+function jobContactBind(){
+  var inp = $('jf_contactName'), box = $('jcsug'), ph = $('jf_contactPhone'), chips = $('jcphones');
+  if (!inp || !jobContacts().length) return;
+  var list = [], at = -1;
+  function close(){ box.classList.add('hide'); box.innerHTML = ''; list = []; at = -1; }
+  function draw(){
+    list = jobContactMatches(inp.value, $('jf_client').value);
+    if (!list.length) { close(); return; }
+    box.innerHTML = list.map(function(c, i){ return '<div data-i="' + i + '"' + (i === at ? ' class="on"' : '') + '>' + esc(c.name) + '<small>' + esc([c.role, c.company].filter(Boolean).join(' · ')) + '</small></div>'; }).join('');
+    box.classList.remove('hide');
+    Array.prototype.forEach.call(box.children, function(d){ d.onmousedown = function(e){ e.preventDefault(); pick(list[+d.getAttribute('data-i')]); }; });
+  }
+  function offer(c){
+    var have = ph.value.replace(/\D/g, '');
+    var ps = c ? jobContactPhones(c).filter(function(p){ return p.num.replace(/\D/g, '') !== have; }) : [];
+    chips.innerHTML = ps.map(function(p, i){ return '<button type="button" class="btn ghost xs" data-i="' + i + '">Use ' + esc(p.num) + ' (' + p.kind + ')</button>'; }).join('');
+    Array.prototype.forEach.call(chips.children, function(b){ b.onclick = function(){ ph.value = ps[+b.getAttribute('data-i')].num; chips.innerHTML = ''; }; });
+  }
+  function pick(c){ inp.value = c.name; close(); offer(c); }
+  function exact(){ var n = jobNorm(inp.value); return n ? jobContacts().filter(function(c){ return jobNorm(c.name) === n; })[0] : null; }
+  inp.addEventListener('input', function(){ at = -1; offer(exact()); draw(); });
+  inp.addEventListener('keydown', function(e){
+    if (box.classList.contains('hide')) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length; draw(); }
+    else if (e.key === 'Enter' && at > -1) { e.preventDefault(); pick(list[at]); }
+    else if (e.key === 'Escape') { e.stopPropagation(); close(); }
+  });
+  inp.addEventListener('blur', function(){ setTimeout(close, 150); });
+  offer(exact());
 }
 function jobDel(){
   var j = jobFind(J.open); if (!j) return;
@@ -3644,6 +4114,9 @@ function eqEdit(i){
   .hp-job .jc{font-size:13px;color:var(--muted);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hp-job .jc.no{color:#9B1C14;font-weight:600}
   .hp-job .ju{font-size:12px;color:var(--muted);margin-top:2px}
+  .hp-job .jr{display:inline-block;font-size:12px;font-weight:600;margin-top:6px;padding:2px 8px;border-radius:999px}
+  .hp-job .jr.ok{background:var(--teal-soft);color:var(--teal-dark)} .hp-job .jr.part{background:#fff4dc;color:#8a5a00} .hp-job .jr.none{background:#f2f3f5;color:var(--muted)}
+  .hp-job .jr.go{cursor:pointer} .hp-job .jr.go:hover{text-decoration:underline}
   .hp-tag.plan{background:#F1F0F4;color:#5B5670}
   .hp-later{font-size:13px;color:var(--muted);margin:0}
   .hp-later b{color:var(--navy);font-weight:600}
@@ -3805,7 +4278,17 @@ function hpJob(e, today){
   var open = e.hubId ? ' go" onclick="closeStaffDrawerIf();go(\'job\',{id:\'' + esc(e.hubId) + '\'})' : '';
   return '<div class="hp-job' + (e.noCrew ? ' bad' : '') + open + '"><div class="jt"><div class="jn">' + esc(e.name) + '</div>' +
     (e.hubId ? '' : '<span class="hp-tag plan">Planner only</span>') + '</div>' + crew +
-    (e.until ? '<div class="ju">' + esc(hpUntil(e, today)) + '</div>' : '') + '</div>';
+    (e.until ? '<div class="ju">' + esc(hpUntil(e, today)) + '</div>' : '') + hpRams(e) + '</div>';
+}
+/** A Hub job's RAMS on the tile: signed / waiting / none (only for people with H&S access; planner-only rows can't have RAMS). */
+function hpRams(e){
+  if (!e.hubId || !hpHas('hs') || typeof hsJob !== 'function') return '';
+  var rs = (e.rams || []).map(hsJob).filter(Boolean);
+  if (!rs.length) return '<div><span class="jr none">No RAMS linked</span></div>';
+  var s = 0, t = 0; rs.forEach(function(r){ var p = hsProg(r); s += p.s; t += p.t; });
+  var txt = t && s === t ? '✓ RAMS signed' + (t ? ' (' + t + ')' : '') : t ? 'RAMS ' + s + ' of ' + t + ' signed' : 'RAMS · nobody to sign yet';
+  var click = rs.length === 1 ? ' go" onclick="event.stopPropagation();closeStaffDrawerIf();openJob(\'' + esc(rs[0].id) + '\')" title="Open the RAMS' : '" title="' + rs.length + ' RAMS: open the job to see them';
+  return '<div><span class="jr ' + (t && s === t ? 'ok' : 'part') + click + '">' + esc(txt) + (rs.length > 1 ? ' · ' + rs.length + ' RAMS' : '') + '</span></div>';
 }
 function closeStaffDrawerIf(){ var d = $('sdrawer'); if (d && d.classList.contains('open')) closeStaffDrawer(); }
 var HP_LIVE_SHOW = 9;
@@ -3840,7 +4323,7 @@ function hpLiveAll(){
     '<div class="hp-jobs" style="grid-template-columns:1fr">' + x.live.map(function(e){ return hpJob(e, x.today); }).join('') + '</div>' +
     (x.later.length ? '<h3 style="margin:22px 0 10px">Later this week</h3><div class="hp-jobs" style="grid-template-columns:1fr">' + x.later.map(function(l){
       return '<div class="hp-job' + (l.hubId ? ' go" onclick="closeStaffDrawerIf();go(\'job\',{id:\'' + esc(l.hubId) + '\'})' : '') + '"><div class="jt"><div class="jn">' + esc(l.name) + '</div>' +
-        (l.hubId ? '' : '<span class="hp-tag plan">Planner only</span>') + '</div><div class="ju">Starts ' + esc(hpDay(l.start)) + '</div></div>'; }).join('') + '</div>' : '') + '</div>');
+        (l.hubId ? '' : '<span class="hp-tag plan">Planner only</span>') + '</div><div class="ju">Starts ' + esc(hpDay(l.start)) + '</div>' + hpRams(l) + '</div>'; }).join('') + '</div>' : '') + '</div>');
 }
 
 /* ---------- tiles ---------- */
