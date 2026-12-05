@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-12-05T16:29:40.887Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2026-12-05T16:33:40.676Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OptimalFM Hub">
 <meta name="theme-color" content="#313F7A">
-<script>window.HUB_BUILD = '8e6cd4511c55';</script>
+<script>window.HUB_BUILD = '9aeee26b895d';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2808,6 +2808,13 @@ function emailEdit(i){
   .jpick div{padding:8px 11px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
   .jpick div:last-child{border-bottom:0}
   .jpick div.on{background:var(--teal-soft);font-weight:600}
+  .jsugw{position:relative}
+  .jsug{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(20,30,60,.12);z-index:30;max-height:260px;overflow:auto}
+  .jsug div{padding:8px 11px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px;line-height:1.3}
+  .jsug div:last-child{border-bottom:0}
+  .jsug div.on,.jsug div:hover{background:var(--teal-soft)}
+  .jsug small{display:block;color:var(--muted);font-size:12px}
+  .jphones{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 </style>
 
 <script>
@@ -3011,11 +3018,13 @@ function jobEdit(id, pre){
     '<div class="sgrid">' + f('Postcode', 'postcode', 'text', 'e.g. G69 9LA') + '<div></div></div>' +
     '<div class="sgrid">' + f('From', 'from', 'date') + f('To', 'to', 'date') + '</div>' +
     '<div class="sgrid">' + f('Start time', 'start', 'time') + f('Finish time', 'finish', 'time') + '</div>' +
-    '<div class="sgrid">' + f('Site contact', 'contactName', 'text') + f('Contact phone', 'contactPhone', 'tel') + '</div>' +
+    '<div class="sgrid"><div class="field jsugw"><label>Site contact</label><input type="text" id="jf_contactName" autocomplete="off" value="' + esc(j.contactName || '') + '" placeholder="' + (jobContacts().length ? 'Start typing a name from the client directory' : '') + '"><div class="jsug hide" id="jcsug"></div></div>' +
+      '<div class="field"><label>Contact phone</label><input type="tel" id="jf_contactPhone" value="' + esc(j.contactPhone || '') + '"><div class="jphones" id="jcphones"></div></div></div>' +
     '<div class="field"><label>Notes (Hub only)</label><textarea id="jf_notes" rows="3">' + esc(j.notes) + '</textarea></div>' +
     '<p class="small muted">Only the job name and the operatives\' names go on the planner sheet. Everything else stays in the Hub.</p>' +
     '<div class="error hide" id="serr"></div></div>' +
     '<div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="jsave">' + (id ? 'Save' : 'Create job') + '</button></div>');
+  jobContactBind();
   $('jsave').onclick = function(){
     var v = function(k){ return $('jf_' + k).value; };
     staffBusy('jsave', 'Saving… (updating the planner)');
@@ -3027,6 +3036,58 @@ function jobEdit(id, pre){
       if (!id && pre && typeof projCreated === 'function') projCreated(x.savedId);
     }, function(e){ staffBusy('jsave'); var er = $('serr'); er.textContent = e.message; er.classList.remove('hide'); });
   };
+}
+/* ---------- site contact from the client directory ---------- */
+/** Directory contacts with a name (not the "Not relevant" ones). Empty without Client directory access. */
+function jobContacts(){
+  if (typeof C === 'undefined' || !C.list) return [];
+  return C.list.filter(function(c){ return c.name && c.type !== 'Not relevant'; });
+}
+function jobContactPhones(c){
+  var out = [], seen = {};
+  [[c.mobile, 'mobile'], [c.phone, 'office']].forEach(function(p){ var n = String(p[0] || '').trim(), k = n.replace(/\D/g, ''); if (n && !seen[k]) { seen[k] = 1; out.push({ num:n, kind:p[1] }); } });
+  return out;
+}
+/** Contacts matching what's typed: name (any word's start) or company; the job's client first. */
+function jobContactMatches(q, client){
+  q = jobNorm(q); if (!q) return [];
+  var cl = jobNorm(client);
+  return jobContacts().map(function(c){
+    var n = jobNorm(c.name), co = jobNorm(c.company);
+    var hit = n.indexOf(q) === 0 ? 3 : (' ' + n).indexOf(' ' + q) > -1 ? 2 : co && (' ' + co).indexOf(' ' + q) > -1 ? 1 : 0;
+    var same = cl && co && (co === cl || co.indexOf(cl + ' ') === 0 || cl.indexOf(co + ' ') === 0) ? 1 : 0;
+    return { c:c, n:hit ? hit + same * 4 : 0 };
+  }).filter(function(x){ return x.n; }).sort(function(a, b){ return b.n - a.n || a.c.name.localeCompare(b.c.name); }).slice(0, 8).map(function(x){ return x.c; });
+}
+function jobContactBind(){
+  var inp = $('jf_contactName'), box = $('jcsug'), ph = $('jf_contactPhone'), chips = $('jcphones');
+  if (!inp || !jobContacts().length) return;
+  var list = [], at = -1;
+  function close(){ box.classList.add('hide'); box.innerHTML = ''; list = []; at = -1; }
+  function draw(){
+    list = jobContactMatches(inp.value, $('jf_client').value);
+    if (!list.length) { close(); return; }
+    box.innerHTML = list.map(function(c, i){ return '<div data-i="' + i + '"' + (i === at ? ' class="on"' : '') + '>' + esc(c.name) + '<small>' + esc([c.role, c.company].filter(Boolean).join(' · ')) + '</small></div>'; }).join('');
+    box.classList.remove('hide');
+    Array.prototype.forEach.call(box.children, function(d){ d.onmousedown = function(e){ e.preventDefault(); pick(list[+d.getAttribute('data-i')]); }; });
+  }
+  function offer(c){
+    var have = ph.value.replace(/\D/g, '');
+    var ps = c ? jobContactPhones(c).filter(function(p){ return p.num.replace(/\D/g, '') !== have; }) : [];
+    chips.innerHTML = ps.map(function(p, i){ return '<button type="button" class="btn ghost xs" data-i="' + i + '">Use ' + esc(p.num) + ' (' + p.kind + ')</button>'; }).join('');
+    Array.prototype.forEach.call(chips.children, function(b){ b.onclick = function(){ ph.value = ps[+b.getAttribute('data-i')].num; chips.innerHTML = ''; }; });
+  }
+  function pick(c){ inp.value = c.name; close(); offer(c); }
+  function exact(){ var n = jobNorm(inp.value); return n ? jobContacts().filter(function(c){ return jobNorm(c.name) === n; })[0] : null; }
+  inp.addEventListener('input', function(){ at = -1; offer(exact()); draw(); });
+  inp.addEventListener('keydown', function(e){
+    if (box.classList.contains('hide')) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length; draw(); }
+    else if (e.key === 'Enter' && at > -1) { e.preventDefault(); pick(list[at]); }
+    else if (e.key === 'Escape') { e.stopPropagation(); close(); }
+  });
+  inp.addEventListener('blur', function(){ setTimeout(close, 150); });
+  offer(exact());
 }
 function jobDel(){
   var j = jobFind(J.open); if (!j) return;
