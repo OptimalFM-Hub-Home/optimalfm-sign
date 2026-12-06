@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-12-06T16:21:42.830Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2026-12-06T17:04:07.595Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OptimalFM Hub">
 <meta name="theme-color" content="#313F7A">
-<script>window.HUB_BUILD = '6ed295e9b76c';</script>
+<script>window.HUB_BUILD = '92a8a170c857';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2609,6 +2609,180 @@ function ppeCopy(staffId, id){
 function ppeCancel(id){
   if (!confirm('Cancel this PPE issue? The link stops working and it won\'t count as issued.')) return;
   call('ppeCancel', [id], function(x){ closeStaffDrawer(); ppeAfter(x, 'Cancelled'); });
+}
+</script>
+
+<style>
+  .tbt-talk{background:#f7f8fb;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:14px;max-height:46vh;overflow:auto;line-height:1.45}
+  .tbt-talk h4{margin:12px 0 4px;font-size:14px;color:var(--navy)}
+  .tbt-talk p{margin:4px 0 8px}
+  .tbt-talk ul{margin:2px 0 8px 18px;padding:0}
+  .tbt-pick{border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin:6px 0;background:#fff;display:flex;gap:10px;align-items:center;cursor:pointer;font-size:14px}
+  .tbt-pick.on{border-color:var(--teal);background:var(--teal-soft)}
+  .tbt-pick .w{flex:1;min-width:0;font-weight:600}
+</style>
+
+<script>
+/* ================= TOOLBOX TALKS (Staff profile, Staff Admins) ================= */
+var TBT = { person:{}, pick:null };
+
+(function(){
+  var p = VIEWS.staffp;
+  if (!p) return;
+  var enter = p.enter, draw = p.render;
+  p.enter = function(o){ if (enter) enter(o); if (T.admin && T.open) tbtLoad(T.open); };
+  p.render = function(){
+    var h = draw.apply(this, arguments);
+    var person = T.admin && T.open && staffFind(T.open);
+    if (!person) return h;
+    var marks = ['<div class="card" style="margin-top:16px"><h3>Activity</h3>', '<div class="small muted" style="margin-top:16px">Certificate scans'];
+    for (var i = 0; i < marks.length; i++) if (h.indexOf(marks[i]) > -1) return h.replace(marks[i], tbtCard(person) + marks[i]);
+    return h + tbtCard(person);
+  };
+})();
+
+function tbtLoad(id){
+  call('tbtData', [id], function(x){ TBT.person[id] = x || { error:'Toolbox talks aren\'t available in the preview.' }; tbtRedraw(id); },
+    function(e){ TBT.person[id] = { error: e.message || String(e) }; tbtRedraw(id); });
+}
+function tbtRedraw(id){ if (S.view === 'staffp' && T.open === id) render(); }
+function tbtAfter(x, msg){ TBT.person[x.staffId] = x; tbtRedraw(x.staffId); if (msg) toast(msg); if (x.pdfError) alert(x.pdfError); }
+function tbtFindOne(staffId, id){ var d = TBT.person[staffId]; return d && d.list && d.list.filter(function(x){ return x.id === id; })[0]; }
+/* "003 PPE Toolbox Talk - Mar 26" → "PPE" (the full name is kept everywhere else) */
+function tbtShort(n){ return String(n).replace(/^\d+\s*[-.]?\s*/, '').replace(/\s*toolbox talk.*$/i, '').trim() || n; }
+function tbtBlocks(blocks){
+  var h = '', list = false;
+  (blocks || []).forEach(function(b){
+    if (b.t === 'li' && !list) { h += '<ul>'; list = true; }
+    if (b.t !== 'li' && list) { h += '</ul>'; list = false; }
+    h += b.t === 'h' ? '<h4>' + esc(b.x) + '</h4>' : b.t === 'li' ? '<li>' + esc(b.x) + '</li>' : '<p>' + esc(b.x) + '</p>';
+  });
+  return h + (list ? '</ul>' : '');
+}
+
+function tbtCard(p){
+  var d = TBT.person[p.id];
+  var head = '<div class="card" style="margin-top:16px"><h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">Toolbox talks<span style="flex:1"></span>' +
+    (d && !d.error && p.status !== 'Leaver' && d.talks.length ? '<button class="btn teal xs" onclick="tbtOpen(\'' + esc(p.id) + '\')">+ Send a talk</button>' : '') + '</h3>';
+  if (!d) return head + '<div class="muted small">Loading…</div></div>';
+  if (d.error) return head + '<div class="warn">' + esc(d.error) + '</div></div>';
+  var h = head;
+  if (d.talksError) h += '<div class="warn" style="margin-bottom:10px">' + esc(d.talksError) + '</div>';
+  if (!d.list.length) return h + '<div class="muted small">No toolbox talks sent in the Hub yet.' + (p.status !== 'Leaver' && d.talks.length ? ' Press + Send a talk to pick one.' : '') + '</div></div>';
+  return h + d.list.map(function(x){
+    var act = '';
+    if (x.pdf) act += '<button class="btn ghost xs" onclick="tbtPdf(\'' + esc(p.id) + '\',\'' + esc(x.id) + '\')">PDF</button>';
+    if (x.status === 'Signed' && !x.pdf) act += '<button class="btn ghost xs" id="tbtrb' + esc(x.id) + '" onclick="tbtRebuild(\'' + esc(p.id) + '\',\'' + esc(x.id) + '\')">Rebuild PDF</button>';
+    if (x.status === 'Awaiting signature' || x.status === 'Link expired') act += '<button class="btn teal xs" onclick="tbtShow(\'' + esc(p.id) + '\',\'' + esc(x.id) + '\')">Sign / send</button>';
+    return '<div class="ppe-row"><div class="w"><b>' + esc(tbtShort(x.talk)) + '</b>' +
+      '<div class="small muted">' + esc(x.id) + ' · sent ' + esc(ppeDay(x.createdAt)) + ' by ' + esc(x.sentBy) +
+      (x.signedAt ? ' · signed ' + esc(ppeDay(x.signedAt)) + ' ' + (x.how === 'Own phone' ? 'on their phone' : 'in person') : '') + '</div></div>' +
+      '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">' + ppeBadge(x) + act + '</div></div>';
+  }).join('') + '</div>';
+}
+
+function tbtPdf(staffId, id){
+  var x = tbtFindOne(staffId, id), p = staffFind(staffId);
+  viewPdf(x.pdf, (p ? staffShown(p) : '') + ' – ' + tbtShort(x.talk), function(ok, fail){ call('tbtFile', [id], ok, fail); });
+}
+function tbtRebuild(staffId, id){ staffBusy('tbtrb' + id, 'Rebuilding…'); call('tbtRebuild', [id], function(x){ tbtAfter(x, 'PDF made'); }, function(){ staffBusy('tbtrb' + id); }); }
+
+/* ---------- pick a talk ---------- */
+function tbtOpen(staffId){
+  var d = TBT.person[staffId], p = staffFind(staffId);
+  if (!TBT.pick || TBT.pick.staffId !== staffId) TBT.pick = { staffId:staffId, fileId:'' };
+  var done = {};
+  d.list.forEach(function(x){ if (x.status === 'Signed' && !done[x.fileId]) done[x.fileId] = x.signedAt; });
+  openStaffDrawer(staffHead('Send a toolbox talk', staffShown(p)) + '<div class="db">' +
+    '<div class="small muted" style="margin-bottom:6px">These are the talks in the TOOLBOX TALKS folder on the FM2026 drive. Add a new talk there and it shows up here.</div>' +
+    d.talks.map(function(t){
+      return '<label class="tbt-pick' + (TBT.pick.fileId === t.id ? ' on' : '') + '"><input type="radio" name="tbtpick" value="' + esc(t.id) + '"' + (TBT.pick.fileId === t.id ? ' checked' : '') + '>' +
+        '<span class="w">' + esc(t.name) + '</span>' + (done[t.id] ? '<span class="small muted">signed ' + esc(ppeDay(done[t.id])) + '</span>' : '') + '</label>';
+    }).join('') +
+    '<div class="error hide" id="tbterr"></div></div>' +
+    '<div class="df"><button class="btn ghost" style="margin-right:auto" onclick="closeStaffDrawer()">Cancel</button>' +
+    '<button class="btn ghost" id="tbtlink">Send them a link</button><button class="btn teal" id="tbtnow">Read and sign now</button></div>');
+  Array.prototype.forEach.call(document.querySelectorAll('#sdrawer input[name=tbtpick]'), function(r){
+    r.onchange = function(){
+      TBT.pick.fileId = r.value;
+      Array.prototype.forEach.call(document.querySelectorAll('#sdrawer .tbt-pick'), function(l){ l.classList.toggle('on', l.querySelector('input').checked); });
+    };
+  });
+  var need = function(){ if (TBT.pick.fileId) return true; var e = $('tbterr'); e.textContent = 'Pick a toolbox talk first.'; e.classList.remove('hide'); return false; };
+  var fail = function(btn){ return function(er){ staffBusy(btn); var e = $('tbterr'); if (e) { e.textContent = er.message || String(er); e.classList.remove('hide'); } }; };
+  $('tbtlink').onclick = function(){
+    if (!need()) return;
+    staffBusy('tbtlink', 'Saving…');
+    call('tbtSend', [staffId, TBT.pick.fileId, ''], function(x){ TBT.pick = null; tbtAfter(x); tbtShow(x.staffId, x.savedId); }, fail('tbtlink'));
+  };
+  $('tbtnow').onclick = function(){
+    if (!need()) return;
+    staffBusy('tbtnow', 'Opening…');
+    call('tbtPreview', [TBT.pick.fileId], function(t){ tbtSignStep(staffId, null, t); }, fail('tbtnow'));
+  };
+}
+
+/* ---------- read and sign now, on this phone or tablet ---------- */
+/* id: null = a new talk (TBT.pick), or one that's waiting for their signature; talk = { name, blocks } */
+function tbtSignStep(staffId, id, talk){
+  var d = TBT.person[staffId], p = staffFind(staffId);
+  openStaffDrawer(staffHead(tbtShort(talk.name), staffShown(p)) + '<div class="db">' +
+    '<p class="small muted" style="margin-top:0">Hand the phone or tablet to ' + esc(p.first || staffShown(p)) + ' to read and sign. Or read it out with them.</p>' +
+    '<div class="tbt-talk">' + tbtBlocks(talk.blocks) + '</div>' +
+    '<label style="display:flex;gap:9px;align-items:flex-start;margin:12px 0;font-size:14px"><input type="checkbox" id="tbtagree" style="margin-top:3px"> <span>' + esc(d.confirm) + '</span></label>' +
+    '<div class="small muted" style="margin-bottom:4px">Sign with your finger</div><canvas class="ppe-pad" id="ppepad"></canvas>' +
+    '<p style="margin:6px 0 0"><button type="button" class="btn ghost xs" id="ppeclr">Clear</button></p>' +
+    '<div class="error hide" id="tbterr"></div></div>' +
+    '<div class="df"><button class="btn ghost" style="margin-right:auto" id="tbtback">Back</button><button class="btn teal" id="tbtgo">Save signed talk</button></div>');
+  setTimeout(ppePad, 80);
+  $('tbtback').onclick = function(){ if (id) tbtShow(staffId, id); else tbtOpen(staffId); };
+  $('tbtgo').onclick = function(){
+    var e = $('tbterr');
+    if (!$('tbtagree').checked) { e.textContent = 'Tick the box to confirm first.'; e.classList.remove('hide'); return; }
+    if (!PPE.sig.drawn) { e.textContent = 'Sign in the box first.'; e.classList.remove('hide'); return; }
+    staffBusy('tbtgo', 'Saving…');
+    var sig = $('ppepad').toDataURL('image/png');
+    var ok = function(x){ TBT.pick = null; closeStaffDrawer(); tbtAfter(x, 'Signed. The PDF is in their employee file'); };
+    var fail = function(er){ staffBusy('tbtgo'); e.textContent = er.message || String(er); e.classList.remove('hide'); };
+    if (id) call('tbtSignNow', [id, sig], ok, fail);
+    else call('tbtSend', [staffId, TBT.pick.fileId, sig], ok, fail);
+  };
+}
+
+/* ---------- a talk waiting for their signature: send the link, or sign now ---------- */
+function tbtMessage(p, x){ return 'Hi ' + (p.first || staffShown(p)) + ', please read this toolbox talk (' + tbtShort(x.talk) + ') and sign to say you\'ve read and understood it. This link is just for you: ' + x.link; }
+function tbtShow(staffId, id){
+  var x = tbtFindOne(staffId, id), p = staffFind(staffId); if (!x || !p) return;
+  var wa = typeof nsWa === 'function' ? nsWa(p.phone) : '';
+  var h = staffHead('Toolbox talk waiting for signature', staffShown(p) + ' · ' + x.id) + '<div class="db">' +
+    '<div style="margin-bottom:12px">' + ppeBadge(x) + '</div>' +
+    '<div class="card" style="margin-bottom:12px"><h3>Talk</h3><div>' + esc(x.talk) + '</div></div>';
+  if (x.link) h += '<div class="card" style="margin-bottom:12px"><h3>Send them the link</h3><div class="btns">' +
+      (wa ? '<a class="btn wa xs" target="_blank" rel="noopener" href="https://wa.me/' + esc(wa) + '?text=' + encodeURIComponent(tbtMessage(p, x)) + '" onclick="tbtSent(\'' + esc(id) + '\')">WhatsApp</a>' : '') +
+      (p.email ? '<button class="btn ghost xs" id="tbtmail" onclick="tbtEmail(\'' + esc(id) + '\')">Email</button>' : '') +
+      '<button class="btn ghost xs" onclick="tbtCopy(\'' + esc(staffId) + '\',\'' + esc(id) + '\')">Copy link</button></div>' +
+      '<p class="small muted" style="margin:10px 0 0">' + (x.sentAt ? 'Sent ' + esc(ppeDay(x.sentAt)) + '. ' : '') + (x.openedAt ? 'They opened it ' + esc(ppeDay(x.openedAt)) + '. ' : '') +
+      'You get an email when they\'ve signed.</p></div>';
+  else h += '<div class="warn" style="margin-bottom:12px">The link has expired. Cancel this and send the talk again, or ask them to read and sign now.</div>';
+  h += '</div><div class="df"><button class="btn danger" style="margin-right:auto" onclick="tbtCancel(\'' + esc(id) + '\')">Cancel</button>' +
+    '<button class="btn ghost" onclick="closeStaffDrawer()">Close</button><button class="btn teal" id="tbtnow2">Read and sign now</button></div>';
+  openStaffDrawer(h);
+  $('tbtnow2').onclick = function(){
+    staffBusy('tbtnow2', 'Opening…');
+    call('tbtSentContent', [id], function(t){ tbtSignStep(staffId, id, t); }, function(){ staffBusy('tbtnow2'); });
+  };
+}
+function tbtSent(id){ call('tbtSent', [id], function(x){ TBT.person[x.staffId] = x; tbtRedraw(x.staffId); }); }
+function tbtEmail(id){ staffBusy('tbtmail', 'Sending…'); call('tbtEmail', [id], function(x){ staffBusy('tbtmail'); tbtAfter(x, 'Link emailed'); }, function(){ staffBusy('tbtmail'); }); }
+function tbtCopy(staffId, id){
+  var t = tbtMessage(staffFind(staffId), tbtFindOne(staffId, id));
+  var done = function(){ toast('Message with the link copied'); tbtSent(id); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function(){ prompt('Copy this message:', t); tbtSent(id); });
+  else { prompt('Copy this message:', t); tbtSent(id); }
+}
+function tbtCancel(id){
+  if (!confirm('Cancel this toolbox talk? The link stops working.')) return;
+  call('tbtCancel', [id], function(x){ closeStaffDrawer(); tbtAfter(x, 'Cancelled'); });
 }
 </script>
 
