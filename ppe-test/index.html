@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#313F7A">
+<title>OptimalFM TEST – Sign for your PPE</title>
+<!-- Built by pages/build.js from pages/ppe.html. Do not edit here.
+     Signing for PPE on your own phone: talks to the Hub's PPE API (Ppe.gs); holds no data itself. -->
+<style>
+  :root{--navy:#313F7A;--navy-soft:#e9ecf6;--teal:#1A9C8F;--teal-soft:#e3f4f2;--line:#e1e4ea;--muted:#667085;--text:#1d2433;--bad:#B42318}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#f4f6f9;color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+  header{background:var(--navy);color:#fff;padding:14px 18px;position:sticky;top:0;z-index:5}
+  header .co{font-weight:800;letter-spacing:.02em;font-size:17px}
+  header .co span{color:#7fd6cc}
+  main{max-width:640px;margin:0 auto;padding:18px 16px 60px}
+  h1{font-size:21px;color:var(--navy);margin:4px 0 6px}
+  h2{font-size:16px;color:var(--navy);margin:20px 0 8px}
+  p{margin:6px 0 10px}
+  .muted{color:var(--muted)} .small{font-size:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}
+  .it{padding:8px 0;border-bottom:1px solid var(--line)} .it:last-child{border-bottom:0}
+  .it b{display:block} .it .small{color:var(--muted)}
+  .rules{background:var(--navy-soft);border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600}
+  .doc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px 16px;font-size:15px}
+  .tick{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1.5px solid #cfd4dc;border-radius:12px;padding:12px;margin:14px 0;cursor:pointer}
+  .tick.on{border-color:var(--teal);background:var(--teal-soft)}
+  .tick .bx{flex:0 0 26px;height:26px;border-radius:7px;border:2px solid #aab2bf;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;margin-top:1px}
+  .tick.on .bx{background:var(--teal);border-color:var(--teal)}
+  .pad{background:#fff;border:2px dashed #aab2bf;border-radius:14px;touch-action:none;width:100%;height:190px;display:block}
+  .btn{font:inherit;font-weight:700;border-radius:12px;padding:14px 18px;border:0;background:var(--teal);color:#fff;cursor:pointer;width:100%;margin-top:14px}
+  .btn.ghost{background:#fff;color:var(--navy);border:1.5px solid #cfd4dc;width:auto;padding:9px 14px;margin-top:8px}
+  .btn:disabled{opacity:.55}
+  .err{color:var(--bad);font-size:14px;margin-top:10px;display:none}
+  .center{text-align:center;padding:40px 10px}
+  .big{font-size:52px}
+</style>
+</head>
+<body>
+<header><div class="co">OptimalFM TEST <span>· PPE</span></div></header>
+<main id="main"><div class="center muted">Loading…</div></main>
+
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycbyF0L0bhBhVZgyCGeUXFN1rbJetqAQ2b6znSV73AISxQ3C371b7WeT8daw8Ynk1LVI/exec';
+var TOKEN = (location.search.match(/[?&]s=([a-f0-9]+)/i) || [])[1] || '';
+var SIG = { drawn:false }, AGREE = false;
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function api(op, extra){
+  var body = { api:'ppe', op:op, s:TOKEN }; for (var k in (extra || {})) body[k] = extra[k];
+  var tries = 0;
+  return new Promise(function(ok, fail){
+    (function go(){
+      fetch(API_URL, { method:'POST', credentials:'omit', cache:'no-store', redirect:'follow', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(body) })
+        .then(function(r){ return r.json(); })
+        .then(ok, function(){ if (++tries < 3) setTimeout(go, 1500); else fail(new Error('Couldn\'t reach the office system. Check your signal or Wi-Fi and try again.')); });
+    })();
+  });
+}
+function stop(title, msg, good){
+  $('main').innerHTML = '<div class="center"><div class="big">' + (good ? '✅' : 'ℹ️') + '</div><h1>' + esc(title) + '</h1><p class="muted">' + esc(msg) + '</p></div>';
+}
+
+function show(x){
+  var items = x.items.map(function(i){
+    var det = (i.details || []).filter(function(d){ return d[1]; }).map(function(d){ return d[0] + ': ' + d[1]; }).join(' · ');
+    return '<div class="it"><b>' + esc(i.name) + (i.reissue ? ' (re-issue)' : '') + '</b>' + (det ? '<div class="small">' + esc(det) + '</div>' : '') +
+      (i.charge ? '<div class="small">' + esc(i.charge) + '</div>' : '') + '</div>';
+  }).join('');
+  $('main').innerHTML = '<h1>Sign for your PPE</h1><p class="muted">' + esc(x.name) + (x.jobTitle ? ' · ' + esc(x.jobTitle) : '') + '<br>Issued by ' + esc(x.issuedBy) + ' on ' + esc(x.date) + '</p>' +
+    '<div class="card">' + items + '</div>' +
+    '<div class="rules">' + x.rules.map(function(r){ return '<p>' + esc(r) + '</p>'; }).join('') + '</div>' +
+    x.terms.map(function(t){ return '<h2>' + esc(t.title) + '</h2><div class="doc">' + t.paras.map(function(r){ return '<p>' + esc(r) + '</p>'; }).join('') + '</div>'; }).join('') +
+    '<div class="tick" id="agree"><div class="bx">✓</div><div>' + esc(x.confirm.join(' ')) + '</div></div>' +
+    '<h2>Sign with your finger</h2><canvas class="pad" id="pad"></canvas><button type="button" class="btn ghost" id="clr">Clear</button>' +
+    '<div class="err" id="err"></div><button class="btn" id="go">Sign and send</button>';
+  $('agree').onclick = function(){ AGREE = !AGREE; $('agree').classList.toggle('on', AGREE); };
+  pad();
+  $('go').onclick = send;
+}
+function send(){
+  var e = $('err');
+  e.style.display = 'none';
+  if (!AGREE) { e.textContent = 'Please tick the box to confirm.'; e.style.display = 'block'; return; }
+  if (!SIG.drawn) { e.textContent = 'Please sign in the box.'; e.style.display = 'block'; return; }
+  $('go').disabled = true; $('go').textContent = 'Sending…';
+  api('sign', { agree:true, signature:$('pad').toDataURL('image/png') }).then(function(r){
+    if (r.status === 'ok') { stop('All done, thank you', 'Your signed PPE sheet has been sent to the office.', true); return; }
+    if (r.status !== 'error') { stop(r.title || 'Sorry', r.message || '', r.status === 'done'); return; }
+    $('go').disabled = false; $('go').textContent = 'Sign and send'; e.textContent = r.message; e.style.display = 'block';
+  }, function(er){ $('go').disabled = false; $('go').textContent = 'Sign and send'; e.textContent = er.message; e.style.display = 'block'; });
+}
+function pad(){
+  var c = $('pad'), ctx, last = null, ratio = Math.max(1, window.devicePixelRatio || 1);
+  function size(){ var r = c.getBoundingClientRect(); c.width = r.width * ratio; c.height = r.height * ratio; ctx = c.getContext('2d'); ctx.scale(ratio, ratio); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'; ctx.fillStyle = '#111'; SIG.drawn = false; }
+  size();
+  function pt(e){ var r = c.getBoundingClientRect(); return { x:e.clientX - r.left, y:e.clientY - r.top }; }
+  c.onpointerdown = function(e){ e.preventDefault(); c.setPointerCapture(e.pointerId); last = pt(e); ctx.beginPath(); ctx.arc(last.x, last.y, 1.1, 0, 7); ctx.fill(); };
+  c.onpointermove = function(e){ if (!last) return; e.preventDefault(); var p = pt(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; SIG.drawn = true; };
+  c.onpointerup = c.onpointercancel = function(){ last = null; };
+  $('clr').onclick = size;
+}
+
+if (!TOKEN) stop('This link isn\'t complete', 'Please open the whole link the office sent you.');
+else api('info').then(function(r){
+  if (r.status !== 'ok') { stop(r.title || 'Sorry', r.message || 'Please try again later.', r.status === 'done'); return; }
+  show(r);
+}, function(e){ stop('Couldn\'t load', e.message); });
+</script>
+</body>
+</html>

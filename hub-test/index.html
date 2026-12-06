@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-12-06T15:51:56.320Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-12-06T16:21:43.125Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hub TEST">
 <meta name="theme-color" content="#8a5a00">
-<script>window.HUB_BUILD = '1b71cd9060c8';</script>
+<script>window.HUB_BUILD = '7a8da2e05be5';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2368,6 +2368,248 @@ function nsDrawAnswers(){
 }
 
 /* (preview data removed by pages/build.js) */
+</script>
+
+<style>
+  .ppe-st{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:#f2f3f5;color:var(--muted);white-space:nowrap}
+  .ppe-st.Signed{background:#e8f5e9;color:#1e6b33}
+  .ppe-st.Awaiting{background:#fff4dc;color:#8a5a00}
+  .ppe-st.Cancelled,.ppe-st.Link{background:#fdecea;color:#9B1C14}
+  .ppe-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+  .ppe-row:last-child{border-bottom:0}
+  .ppe-row .w{flex:1;min-width:0}
+  .ppe-grp{margin:14px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+  .ppe-it{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;background:#fff}
+  .ppe-it.on{border-color:var(--teal);background:var(--teal-soft)}
+  .ppe-it>label{display:flex;gap:9px;align-items:center;font-weight:600;font-size:14px;cursor:pointer}
+  .ppe-it .ch{font-size:12px;color:var(--muted);font-weight:400;margin-left:auto;text-align:right}
+  .ppe-it .more{display:none;margin:8px 0 2px 26px;gap:8px;flex-wrap:wrap;align-items:center}
+  .ppe-it.on .more{display:flex}
+  .ppe-it .more input[type=text]{width:150px;padding:6px 8px;font-size:14px}
+  .ppe-it .more label{font-size:13px;display:flex;gap:5px;align-items:center}
+  .ppe-held{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+  .ppe-held span{font-size:12px;background:#f2f4f9;border-radius:999px;padding:3px 10px}
+  .ppe-pad{background:#fff;border:2px dashed #aab2bf;border-radius:12px;touch-action:none;width:100%;height:180px;display:block}
+  .ppe-terms{background:#f7f8fb;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;max-height:220px;overflow:auto}
+  .ppe-terms h4{margin:10px 0 4px;font-size:13px;color:var(--navy)}
+  .ppe-terms p{margin:4px 0}
+</style>
+
+<script>
+/* ================= PPE ISSUE (Staff profile, Staff Admins) ================= */
+var PPE = { person:{}, issue:null, sig:{ drawn:false } };
+
+(function(){
+  var p = VIEWS.staffp;
+  if (!p) return;
+  var enter = p.enter, draw = p.render;
+  p.enter = function(o){ if (enter) enter(o); if (T.admin && T.open) ppeLoad(T.open); };
+  p.render = function(){
+    var h = draw.apply(this, arguments);
+    var person = T.admin && T.open && staffFind(T.open);
+    if (!person) return h;
+    // above Activity, or before the closing note
+    var marks = ['<div class="card" style="margin-top:16px"><h3>Activity</h3>', '<div class="small muted" style="margin-top:16px">Certificate scans'];
+    for (var i = 0; i < marks.length; i++) if (h.indexOf(marks[i]) > -1) return h.replace(marks[i], ppeCard(person) + marks[i]);
+    return h + ppeCard(person);
+  };
+})();
+
+function ppeLoad(id){
+  call('ppeData', [id], function(x){ PPE.person[id] = x || { error:'PPE isn\'t available in the preview.' }; ppeRedraw(id); },
+    function(e){ PPE.person[id] = { error: e.message || String(e) }; ppeRedraw(id); });
+}
+function ppeRedraw(id){ if (S.view === 'staffp' && T.open === id) render(); }
+function ppeAfter(x, msg){ PPE.person[x.staffId] = x; ppeRedraw(x.staffId); if (msg) toast(msg); if (x.pdfError) alert(x.pdfError); }
+function ppeFindIssue(staffId, id){ var d = PPE.person[staffId]; return d && d.list && d.list.filter(function(x){ return x.id === id; })[0]; }
+function ppeDay(iso){ return iso ? staffDay(String(iso).slice(0, 10)) : ''; }
+/* "Re-issue within 12 months will be charged at £30" → "£30 within 12 months" */
+function ppeShortCharge(c){ var m = String(c).match(/^Re-?issue\s*(within .*?)?\s*will be charged at (.+)$/i); return m ? m[2] + (m[1] ? ' ' + m[1] : '') : c; }
+function ppeBadge(x){ return '<span class="ppe-st ' + esc(x.status.split(' ')[0]) + '">' + esc(x.status) + '</span>'; }
+
+function ppeCard(p){
+  var d = PPE.person[p.id];
+  var head = '<div class="card" style="margin-top:16px"><h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">PPE<span style="flex:1"></span>' +
+    (d && !d.error ? '<button class="btn ghost xs" id="ppefold" onclick="ppeFolder(\'' + esc(p.id) + '\')">Employee file</button>' +
+      (p.status !== 'Leaver' ? '<button class="btn teal xs" onclick="ppeIssueOpen(\'' + esc(p.id) + '\')">+ Issue PPE</button>' : '') : '') + '</h3>';
+  if (!d) return head + '<div class="muted small">Loading…</div></div>';
+  if (d.error) return head + '<div class="warn">' + esc(d.error) + '</div></div>';
+  var h = head;
+  if (p.status !== 'Leaver' && d.missing.length) h += '<div class="warn" style="margin-bottom:10px">Missing from the 5-point minimum: <b>' + esc(d.missing.join(', ')) + '</b></div>';
+  if (d.harnessDue) {
+    var late = d.harnessDue.slice(0, 10) <= new Date().toISOString().slice(0, 10);
+    h += '<div class="' + (late ? 'warn' : 'small muted') + '" style="margin-bottom:10px">Harness check ' + (late ? 'was due ' : 'due ') + esc(ppeDay(d.harnessDue)) + '.</div>';
+  }
+  if (d.held.length) h += '<div class="small muted">Currently issued</div><div class="ppe-held">' + d.held.map(function(i){
+    var det = (i.details || []).filter(function(x){ return x[1]; }).map(function(x){ return x[1]; }).join(', ');
+    return '<span title="Issued ' + esc(ppeDay(i.date)) + '">' + esc(i.name) + (det ? ' · ' + esc(det) : '') + '</span>';
+  }).join('') + '</div>';
+  if (!d.list.length) return h + '<div class="muted small">No PPE issued in the Hub yet.' + (p.status !== 'Leaver' ? ' Press + Issue PPE when you hand some over.' : '') + '</div></div>';
+  h += '<div style="margin-top:8px">' + d.list.map(function(x){
+    var act = '';
+    if (x.pdf) act += '<button class="btn ghost xs" onclick="ppePdf(\'' + esc(p.id) + '\',\'' + esc(x.id) + '\')">PDF</button>';
+    if (x.status === 'Signed' && !x.pdf) act += '<button class="btn ghost xs" id="pperb' + esc(x.id) + '" onclick="ppeRebuild(\'' + esc(p.id) + '\',\'' + esc(x.id) + '\')">Rebuild PDF</button>';
+    if (x.status === 'Awaiting signature' || x.status === 'Link expired') act += '<button class="btn teal xs" onclick="ppeShow(\'' + esc(p.id) + '\',\'' + esc(x.id) + '\')">Sign / send</button>';
+    return '<div class="ppe-row"><div class="w"><b>' + esc(ppeDay(x.signedAt || x.createdAt)) + '</b> · ' + esc(x.items.map(function(i){ return i.name; }).join(', ')) +
+      '<div class="small muted">' + esc(x.id) + ' · issued by ' + esc(x.issuedBy) + (x.signedAt ? ' · signed ' + (x.how === 'Own phone' ? 'on their phone' : 'in person') : '') + '</div></div>' +
+      '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">' + ppeBadge(x) + act + '</div></div>';
+  }).join('') + '</div></div>';
+  return h;
+}
+
+function ppeFolder(id){
+  staffBusy('ppefold', 'Opening…');
+  call('ppeFolderLink', [id], function(url){ staffBusy('ppefold'); window.open(url, '_blank', 'noopener'); }, function(){ staffBusy('ppefold'); });
+}
+function ppePdf(staffId, id){
+  var x = ppeFindIssue(staffId, id), p = staffFind(staffId);
+  viewPdf(x.pdf, (p ? staffShown(p) : '') + ' – PPE issue ' + ppeDay(x.signedAt), function(ok, fail){ call('ppeFile', [id], ok, fail); });
+}
+function ppeRebuild(staffId, id){ staffBusy('pperb' + id, 'Rebuilding…'); call('ppeRebuild', [id], function(x){ ppeAfter(x, 'PDF made'); }, function(){ staffBusy('pperb' + id); }); }
+
+/* ---------- issue: pick the items ---------- */
+function ppeIssueOpen(staffId){
+  var d = PPE.person[staffId], p = staffFind(staffId);
+  var first = !d.list.some(function(x){ return x.status === 'Signed'; });
+  var keep = PPE.issue && PPE.issue.staffId === staffId ? PPE.issue : null;
+  PPE.issue = keep || { staffId:staffId, jobTitle:(p.roles || [])[0] || '', picked:{} };
+  if (!keep && first) d.items.forEach(function(it){   // first issue: the 5-point minimum is ticked for you
+    if (['Hard hat with chin strap', 'Builders gloves', 'Safety footwear', 'Safety glasses', 'Optimal high visibility vest'].indexOf(it.name) > -1)
+      PPE.issue.picked[it.name] = { details:[], training:true, reissue:false };
+  });
+  var grp = '', list = d.items.map(function(it, i){
+    var on = PPE.issue.picked[it.name], g = '';
+    if (it.group !== grp) { grp = it.group; g = grp ? '<div class="ppe-grp">' + esc(grp) + '</div>' : ''; }
+    else if (i === 0) g = '';
+    var asks = it.ask.map(function(a, j){ return '<input type="text" data-ask="' + j + '" placeholder="' + esc(a) + '" value="' + esc(on && on.details[j] || '') + '">'; }).join('');
+    return g + '<div class="ppe-it' + (on ? ' on' : '') + '" data-i="' + i + '"><label><input type="checkbox" class="ppe-pick"' + (on ? ' checked' : '') + '> ' + esc(it.name) +
+      (it.charge ? '<span class="ch">' + esc(ppeShortCharge(it.charge)) + '</span>' : '') + '</label>' +
+      '<div class="more">' + asks + '<label><input type="checkbox" data-k="training"' + (!on || on.training ? ' checked' : '') + '> Training given</label>' +
+      '<label><input type="checkbox" data-k="reissue"' + (on && on.reissue ? ' checked' : '') + '> Re-issue</label></div></div>';
+  }).join('');
+  openStaffDrawer(staffHead('Issue PPE', staffShown(p)) + '<div class="db">' +
+    '<div class="field"><label>Job title</label><input type="text" id="ppe_job" value="' + esc(PPE.issue.jobTitle) + '"></div>' +
+    (first ? '<div class="small muted" style="margin-bottom:6px">First issue: the 5-point minimum is ticked for you.</div>' : '') +
+    '<div class="small muted">Tick what you\'re handing over. "Re-issue" marks a replacement (the charge is shown on the right).</div>' + list +
+    '<div class="error hide" id="ppeerr"></div></div>' +
+    '<div class="df"><button class="btn ghost" style="margin-right:auto" onclick="closeStaffDrawer()">Cancel</button>' +
+    '<button class="btn ghost" id="ppelink">Send them a link</button><button class="btn teal" id="ppesign">Sign now</button></div>');
+  Array.prototype.forEach.call(document.querySelectorAll('#sdrawer .ppe-pick'), function(cb){
+    cb.onchange = function(){ cb.closest('.ppe-it').classList.toggle('on', cb.checked); };
+  });
+  $('ppelink').onclick = function(){ if (ppeCollect()) ppeSave(null); };
+  $('ppesign').onclick = function(){ if (ppeCollect()) ppeSignStep(null); };
+}
+
+/** Reads the drawer into PPE.issue; false (with a message) if nothing's ticked or a serial number is missing. */
+function ppeCollect(){
+  var d = PPE.person[PPE.issue.staffId], picked = {}, items = [], err = '';
+  Array.prototype.forEach.call(document.querySelectorAll('#sdrawer .ppe-it'), function(box){
+    if (!box.querySelector('.ppe-pick').checked) return;
+    var it = d.items[Number(box.getAttribute('data-i'))];
+    var det = Array.prototype.map.call(box.querySelectorAll('[data-ask]'), function(x){ return x.value.trim(); });
+    var o = { details:det, training:box.querySelector('[data-k=training]').checked, reissue:box.querySelector('[data-k=reissue]').checked };
+    picked[it.name] = o;
+    if (it.terms === 'harness' && det.some(function(v){ return !v; })) err = 'Enter the harness and lanyard serial numbers.';
+    items.push({ name:it.name, details:det, training:o.training, reissue:o.reissue, qty:1, charge:it.charge, terms:it.terms });
+  });
+  PPE.issue.picked = picked; PPE.issue.items = items; PPE.issue.jobTitle = $('ppe_job') ? $('ppe_job').value.trim() : PPE.issue.jobTitle;
+  if (!items.length) err = 'Tick at least one item of PPE.';
+  if (err) { var e = $('ppeerr'); e.textContent = err; e.classList.remove('hide'); return false; }
+  return true;
+}
+
+/* ---------- sign now, on this phone or tablet ---------- */
+/* issueId: null = a new issue (PPE.issue), or an issue that's waiting for their signature */
+function ppeSignStep(issueId){
+  var staffId = issueId ? PPE.issue.staffId : PPE.issue.staffId, d = PPE.person[staffId], p = staffFind(staffId);
+  var x = issueId ? ppeFindIssue(staffId, issueId) : null;
+  var items = x ? x.items : PPE.issue.items;
+  var terms = Object.keys(d.terms).filter(function(k){ return items.some(function(i){ return i.terms === k; }); });
+  openStaffDrawer(staffHead('Sign for PPE', staffShown(p)) + '<div class="db">' +
+    '<p class="small muted" style="margin-top:0">Hand the phone or tablet to ' + esc(p.first || staffShown(p)) + ' to read and sign.</p>' +
+    '<div class="card" style="margin-bottom:12px"><h3>PPE received</h3>' + items.map(function(i){
+      var cat = d.items.filter(function(c){ return c.name === i.name; })[0] || { ask:[] };
+      var det = (i.details || []).map(function(v, j){ return Array.isArray(v) ? v : [cat.ask[j] || '', v]; }).filter(function(v){ return v[1]; })
+        .map(function(v){ return (v[0] ? v[0] + ' ' : '') + v[1]; }).join(', ');
+      return '<div style="padding:3px 0"><b>' + esc(i.name) + '</b>' + (det ? ' <span class="small muted">' + esc(det) + '</span>' : '') + (i.reissue ? ' <span class="small">(re-issue)</span>' : '') +
+        (i.charge ? '<div class="small muted">' + esc(i.charge) + '</div>' : '') + '</div>';
+    }).join('') + '</div>' +
+    '<div class="ppe-terms">' + d.rules.map(function(r){ return '<p><b>' + esc(r) + '</b></p>'; }).join('') +
+      terms.map(function(k){ return '<h4>' + esc(d.terms[k].title) + '</h4>' + d.terms[k].paras.map(function(r){ return '<p>' + esc(r) + '</p>'; }).join(''); }).join('') + '</div>' +
+    '<label style="display:flex;gap:9px;align-items:flex-start;margin:12px 0;font-size:14px"><input type="checkbox" id="ppeagree" style="margin-top:3px"> <span>' + esc(d.confirm.join(' ')) + '</span></label>' +
+    '<div class="small muted" style="margin-bottom:4px">Sign with your finger</div><canvas class="ppe-pad" id="ppepad"></canvas>' +
+    '<p style="margin:6px 0 0"><button type="button" class="btn ghost xs" id="ppeclr">Clear</button></p>' +
+    '<div class="error hide" id="ppeerr"></div></div>' +
+    '<div class="df"><button class="btn ghost" style="margin-right:auto" id="ppeback">Back</button><button class="btn teal" id="ppego">Save signed sheet</button></div>');
+  setTimeout(ppePad, 80);
+  $('ppeback').onclick = function(){ if (issueId) ppeShow(staffId, issueId); else ppeIssueOpen(staffId); };
+  $('ppego').onclick = function(){
+    var e = $('ppeerr');
+    if (!$('ppeagree').checked) { e.textContent = 'Tick the box to confirm first.'; e.classList.remove('hide'); return; }
+    if (!PPE.sig.drawn) { e.textContent = 'Sign in the box first.'; e.classList.remove('hide'); return; }
+    staffBusy('ppego', 'Saving…');
+    var sig = $('ppepad').toDataURL('image/png');
+    var fail = function(er){ staffBusy('ppego'); e.textContent = er.message || String(er); e.classList.remove('hide'); };
+    if (issueId) call('ppeSignNow', [issueId, sig], function(r){ closeStaffDrawer(); ppeAfter(r, 'Signed. The PDF is in their employee file'); }, fail);
+    else ppeSave(sig, fail);
+  };
+}
+function ppePad(){
+  var c = $('ppepad'); if (!c) return;
+  var ctx, last = null, ratio = Math.max(1, window.devicePixelRatio || 1);
+  function size(){ var r = c.getBoundingClientRect(); c.width = r.width * ratio; c.height = r.height * ratio; ctx = c.getContext('2d'); ctx.scale(ratio, ratio); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'; ctx.fillStyle = '#111'; PPE.sig.drawn = false; }
+  size();
+  function pt(e){ var r = c.getBoundingClientRect(); return { x:e.clientX - r.left, y:e.clientY - r.top }; }
+  c.onpointerdown = function(e){ e.preventDefault(); c.setPointerCapture(e.pointerId); last = pt(e); ctx.beginPath(); ctx.arc(last.x, last.y, 1.1, 0, 7); ctx.fill(); };
+  c.onpointermove = function(e){ if (!last) return; e.preventDefault(); var p = pt(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; PPE.sig.drawn = true; };
+  c.onpointerup = c.onpointercancel = function(){ last = null; };
+  $('ppeclr').onclick = size;
+}
+
+/** Saves a new issue: signed now (sig) or waiting for their link (sig null). */
+function ppeSave(sig, fail){
+  var is = PPE.issue, btn = sig ? 'ppego' : 'ppelink';
+  staffBusy(btn, 'Saving…');
+  call('ppeIssue', [is.staffId, { jobTitle:is.jobTitle, items:is.items.map(function(i){ return { name:i.name, details:i.details, training:i.training, reissue:i.reissue, qty:i.qty }; }), signature:sig || '' }], function(x){
+    PPE.issue = null;
+    ppeAfter(x, sig ? 'Signed. The PDF is in their employee file' : '');
+    if (sig) closeStaffDrawer(); else ppeShow(x.staffId, x.savedId);
+  }, fail || function(e){ staffBusy(btn); var er = $('ppeerr'); if (er) { er.textContent = e.message || String(e); er.classList.remove('hide'); } });
+}
+
+/* ---------- an issue waiting for their signature: send the link, or sign now ---------- */
+function ppeMessage(p, x){ return 'Hi ' + (p.first || staffShown(p)) + ', please check and sign for the PPE you\'ve been given (' + x.items.map(function(i){ return i.name; }).join(', ') + '). This link is just for you: ' + x.link; }
+function ppeShow(staffId, id){
+  var x = ppeFindIssue(staffId, id), p = staffFind(staffId); if (!x || !p) return;
+  PPE.issue = { staffId:staffId };
+  var wa = typeof nsWa === 'function' ? nsWa(p.phone) : '';
+  var h = staffHead('PPE waiting for signature', staffShown(p) + ' · ' + x.id) + '<div class="db">' +
+    '<div style="margin-bottom:12px">' + ppeBadge(x) + '</div>' +
+    '<div class="card" style="margin-bottom:12px"><h3>Items</h3>' + x.items.map(function(i){ return '<div style="padding:2px 0">' + esc(i.name) + '</div>'; }).join('') + '</div>';
+  if (x.link) h += '<div class="card" style="margin-bottom:12px"><h3>Send them the link</h3><div class="btns">' +
+      (wa ? '<a class="btn wa xs" target="_blank" rel="noopener" href="https://wa.me/' + esc(wa) + '?text=' + encodeURIComponent(ppeMessage(p, x)) + '" onclick="ppeSent(\'' + esc(id) + '\')">WhatsApp</a>' : '') +
+      (p.email ? '<button class="btn ghost xs" id="ppemail" onclick="ppeEmail(\'' + esc(id) + '\')">Email</button>' : '') +
+      '<button class="btn ghost xs" onclick="ppeCopy(\'' + esc(staffId) + '\',\'' + esc(id) + '\')">Copy link</button></div>' +
+      '<p class="small muted" style="margin:10px 0 0">' + (x.sentAt ? 'Sent ' + esc(ppeDay(x.sentAt)) + '. ' : '') + (x.openedAt ? 'They opened it ' + esc(ppeDay(x.openedAt)) + '. ' : '') +
+      'You get an email when they\'ve signed.</p></div>';
+  else h += '<div class="warn" style="margin-bottom:12px">The link has expired. Cancel this and issue the PPE again, or ask them to sign now.</div>';
+  h += '</div><div class="df"><button class="btn danger" style="margin-right:auto" onclick="ppeCancel(\'' + esc(id) + '\')">Cancel</button>' +
+    '<button class="btn ghost" onclick="closeStaffDrawer()">Close</button><button class="btn teal" onclick="ppeSignStep(\'' + esc(id) + '\')">Sign now</button></div>';
+  openStaffDrawer(h);
+}
+function ppeSent(id){ call('ppeSent', [id], function(x){ PPE.person[x.staffId] = x; ppeRedraw(x.staffId); }); }
+function ppeEmail(id){ staffBusy('ppemail', 'Sending…'); call('ppeEmail', [id], function(x){ staffBusy('ppemail'); ppeAfter(x, 'Link emailed'); }, function(){ staffBusy('ppemail'); }); }
+function ppeCopy(staffId, id){
+  var t = ppeMessage(staffFind(staffId), ppeFindIssue(staffId, id));
+  var done = function(){ toast('Message with the link copied'); ppeSent(id); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function(){ prompt('Copy this message:', t); ppeSent(id); });
+  else { prompt('Copy this message:', t); ppeSent(id); }
+}
+function ppeCancel(id){
+  if (!confirm('Cancel this PPE issue? The link stops working and it won\'t count as issued.')) return;
+  call('ppeCancel', [id], function(x){ closeStaffDrawer(); ppeAfter(x, 'Cancelled'); });
+}
 </script>
 
 <style>
