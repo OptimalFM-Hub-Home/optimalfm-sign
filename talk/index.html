@@ -77,7 +77,7 @@ function blocks(list){
   return h + (ul ? '</ul>' : '');
 }
 function show(x){
-  $('main').innerHTML = '<h1>' + esc(x.talk) + '</h1><p class="muted">' + esc(x.name) + '<br>Sent by ' + esc(x.sentBy) + ' on ' + esc(x.date) + '</p>' +
+  $('main').innerHTML = '<h1>' + esc(x.talk) + '</h1><p class="muted">' + esc(x.name) + (x.site ? '<br>Site: ' + esc(x.site) : '') + '<br>Sent by ' + esc(x.sentBy) + ' on ' + esc(x.date) + '</p>' +
     '<p class="small">Please read it all the way through, then tick and sign at the bottom.</p>' +
     '<div class="doc">' + blocks(x.blocks) + '</div>' +
     '<div class="tick" id="agree"><div class="bx">✓</div><div>' + esc(x.confirm) + '</div></div>' +
