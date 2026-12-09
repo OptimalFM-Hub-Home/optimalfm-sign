@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-12-09T18:56:42.388Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2026-12-09T19:12:08.491Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OptimalFM Hub">
 <meta name="theme-color" content="#313F7A">
-<script>window.HUB_BUILD = 'b83eda6899d5';</script>
+<script>window.HUB_BUILD = '61e81acca848';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4283,7 +4283,7 @@ function plAdminCard(x){
   };
   var um = x.unmatched || [];
   return '<div class="card" style="margin-top:16px"><h3>Reading the planner</h3>' +
-    '<p class="small muted" style="margin-top:0">' + (x.syncOn ? 'Read every 15 minutes, all month tabs. ' : '<b>The 15-minute timer is off.</b> ') +
+    '<p class="small muted" style="margin-top:0">' + (x.syncOn ? 'Read every 15 minutes' + (x.readFrom ? ', from ' + new Date(x.readFrom + 'T12:00:00').toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' }) + ' onwards. ' : ', all month tabs. ') : '<b>The 15-minute timer is off.</b> ') +
     (x.canWrite ? 'Each typed-in job row gets an ID in a hidden <b>HUB ID</b> column on the right, so the same job keeps the same ID from week to week.'
                 : '<b>The Hub can only view this planner</b>, so it can\'t add the hidden HUB ID column. Jobs are matched by name.') + '</p>' +
     '<details style="margin-top:6px"' + (um.length ? ' open' : '') + '><summary class="small"><b>Names on the planner not linked to a profile</b> (' + um.length + ')</summary>' +
