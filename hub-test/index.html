@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-12-09T19:12:08.699Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-12-09T19:26:50.794Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hub TEST">
 <meta name="theme-color" content="#8a5a00">
-<script>window.HUB_BUILD = '4ff3b5d39a57';</script>
+<script>window.HUB_BUILD = '18bc3e2bc69c';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -344,6 +344,9 @@ function gs(fn, args, ok, fail){
 function serverOnline(){ return !!HUB_API || (typeof google !== 'undefined' && !!google.script && !!google.script.run); }
 /** Runs a server function: through the Hub's API from GitHub Pages, otherwise google.script.run. */
 function serverRun(fn, args, ok, fail){
+  // a mistake while showing the answer must say so, not leave the page on "Loading…"
+  var shown = function(h){ return function(v){ try { h(v); } catch (e) { if (window.console) console.error(e); toast('Something went wrong showing this page: ' + (e && e.message || e)); } }; };
+  ok = shown(ok); fail = shown(fail);
   if (!HUB_API) { var r = google.script.run.withSuccessHandler(ok).withFailureHandler(fail); r[fn].apply(r, args); return; }
   var tries = 0;
   (function go(){
@@ -4283,6 +4286,7 @@ function plAdminCard(x){
   };
   var um = x.unmatched || [];
   return '<div class="card" style="margin-top:16px"><h3>Reading the planner</h3>' +
+    (x.lastError ? '<div class="jwarn" style="margin:0 0 10px">The last automatic read failed (' + esc(x.lastError.slice(0, 16).replace('T', ' ')) + '): ' + esc(x.lastError.slice(25)) + '</div>' : '') +
     '<p class="small muted" style="margin-top:0">' + (x.syncOn ? 'Read every 15 minutes' + (x.readFrom ? ', from ' + new Date(x.readFrom + 'T12:00:00').toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' }) + ' onwards. ' : ', all month tabs. ') : '<b>The 15-minute timer is off.</b> ') +
     (x.canWrite ? 'Each typed-in job row gets an ID in a hidden <b>HUB ID</b> column on the right, so the same job keeps the same ID from week to week.'
                 : '<b>The Hub can only view this planner</b>, so it can\'t add the hidden HUB ID column. Jobs are matched by name.') + '</p>' +
