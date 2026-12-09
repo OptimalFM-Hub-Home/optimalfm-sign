@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-12-06T17:27:26.469Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-12-09T18:51:33.765Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hub TEST">
 <meta name="theme-color" content="#8a5a00">
-<script>window.HUB_BUILD = '3c471d7d2eab';</script>
+<script>window.HUB_BUILD = '553acdede64e';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1115,8 +1115,6 @@ VIEWS.ramsnew = {
     var ras = H.library.filter(function(d){ return d.type === 'Risk Assessment'; }).map(function(d){ return d.name; });
     var coshh = H.library.filter(function(d){ return d.type === 'COSHH'; }).map(function(d){ return d.name; });
     var active = H.team.filter(function(t){ return t.active; });
-    var companies = (typeof C !== 'undefined') ? Object.keys(cCompanies(C.list)).filter(function(c){ return c !== '(No company)'; }).sort() : [];
-    if (!editing && H.projects && HP_PROJ.clients) companies = HP_PROJ.clients.concat(companies.filter(function(c){ return HP_PROJ.clients.indexOf(c) < 0; }));
     var assessors = H.assessors.slice(); if (f.assessor && assessors.indexOf(f.assessor) < 0) assessors.push(f.assessor);
     function inp(k, label, ph, extra){ return '<div class="field"><label>' + label + '</label><input type="text" data-f="' + k + '" value="' + esc(f[k]) + '" placeholder="' + esc(ph || '') + '"' + (extra || '') + '></div>'; }
     return '<h1>' + (editing ? 'Edit RAMS' : 'Create RAMS') + '</h1><p class="sub">' + (editing ? 'Changes rebuild the Client RAMS PDF.' : 'Creates the job folder, the Client RAMS PDF and a personal signing link for each operative.') + '</p>' + hsSetupNotice() +
@@ -1124,7 +1122,7 @@ VIEWS.ramsnew = {
       '<div class="card fcard"><h3>Job</h3><div class="fgrid">' +
         inp('name', 'Job name *', 'e.g. Kier Glasgow Welfare') +
         '<div class="field"><label>Job date</label><input type="date" data-f="date" value="' + esc(f.date) + '"></div>' +
-        inp('client', 'Client *', 'e.g. Kier', ' list="hsCo"') + '<datalist id="hsCo">' + companies.map(function(c){ return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>' +
+        inp('client', 'Client *', 'e.g. Kier', ' autocomplete="off"') +
         inp('site', 'Site *', 'e.g. Glasgow, Cabin 2') +
       '</div>' + (!editing && H.projects ? '<div id="hsProj">' + projBox() + '</div>' : '') +
       '<div class="small muted">The job name is used for the folder and the PDFs. It must be different from other RAMS.</div></div>' +
@@ -1169,7 +1167,6 @@ function projFetch(){
     if (HP_PROJ.forClient !== client) return;   // typed on meanwhile
     HP_PROJ.loading = false; HP_PROJ.data = x || {}; if (x && x.clients) HP_PROJ.clients = x.clients;
     if (x && x.division) H.form.division = x.division;
-    var dl = $('hsCo'); if (dl && HP_PROJ.clients) dl.innerHTML = HP_PROJ.clients.map(function(c){ return '<option value="' + esc(c) + '">'; }).join('');
     drawProj();
   }, function(e){ HP_PROJ.loading = false; HP_PROJ.data = { error: e.message || String(e) }; drawProj(); });
 }
@@ -4164,6 +4161,309 @@ DEMO.projData = function(){
 </script>
 
 <style>
+  .pl-tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--navy-soft);color:var(--navy);font-weight:500;margin-left:6px}
+  .pl-none{background:#fde8e7;color:#b23b37}
+  .pl-ok{background:var(--teal-soft);color:var(--teal-dark)}
+  .pl-p{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+  .pl-p:first-of-type{border-top:0}
+  .pl-day{font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)}
+  .pl-day b{display:inline-block;min-width:110px;color:var(--navy)}
+  .pl-nm{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .pl-nm select{width:100%}
+  @media (max-width:860px){ .pl-nm{grid-template-columns:1fr} }
+</style>
+
+<script>
+/* ================= FROM THE PLANNER: jobs typed straight onto the Division Planner's month tabs ================= */
+var PL = { data:null, error:'', loading:false, show:'current', q:'', open:null, job:{}, person:{}, names:{} };
+ICONS.typed = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2 2 4-4"/></svg>';
+
+function plAdmin(){ return typeof roleIn === 'function' && roleIn('planner') === 'Admin'; }
+function plJs(v){ return esc(String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'")); }
+function plDay(iso){ return iso ? new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' }) : ''; }
+function plRange(a, b){ return !a ? '' : jobRange(a, b); }
+function plAgo(n){ var d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); }
+function plFind(id){ return PL.data ? PL.data.jobs.filter(function(j){ return j.id === id; })[0] : null; }
+function plNeeds(){ var from = plAgo(14); return PL.data ? PL.data.jobs.filter(function(j){ return !j.hidden && j.onSheet && !j.hubJobId && j.last >= from; }) : []; }
+
+/* menu entry and the tab strip on Jobs / Diamond polishing / Cleaning projects (Planner Admins) */
+(function(){
+  var was = VIEWS.plannerInit && VIEWS.plannerInit.init;
+  VIEWS.plannerInit = { init: function(d){
+    if (was) was(d);
+    if (!plAdmin() || !NAV.planner) return;
+    var at = 1; NAV.planner.forEach(function(n, i){ if (n.v === 'projclean') at = i + 1; });
+    NAV.planner.splice(at, 0, { v:'planjobs', label:'From the planner', icon:ICONS.typed, blurb:'Jobs typed straight onto the planner, and who is on them' });
+  }};
+  if (typeof projTabs === 'function') {
+    var tabs = projTabs;
+    projTabs = function(on){
+      var h = tabs(on);
+      if (!h || !plAdmin()) return h;
+      if (!PL.data && !PL.error) plLoad();
+      var n = plNeeds().length;
+      var a = '<a href="#" class="' + (on === 'planjobs' ? 'on' : '') + '" onclick="go(\'planjobs\');return false">From the planner' + (n ? '<span class="pn" style="background:var(--navy)">' + n + '</span>' : '') + '</a>';
+      return h.replace('</div>', a + '</div>');
+    };
+  }
+})();
+
+function plLoad(){
+  if (PL.loading) return;
+  PL.loading = true;
+  call('plannerData', [], function(x){ PL.data = x; PL.error = ''; PL.loading = false; plRerender(); },
+    function(e){ PL.error = e.message || String(e); PL.loading = false; plRerender(); });
+}
+function plRerender(){ if (['planjobs', 'jobs', 'projdp', 'projclean'].indexOf(S.view) > -1) render(); }
+function plSet(x, msg){ if (x) PL.data = x; plRerender(); if (msg) toast(msg); }
+
+/* ---------- the page ---------- */
+VIEWS.planjobs = {
+  enter: function(){ plLoad(); if (!J.data) jobsLoad(); },
+  render: function(){
+    var head = '<h1>From the planner</h1><p class="sub">Jobs typed straight onto the Division Planner\'s month tabs (not created in the Hub), with the operatives named on each day. The planner is always the record: the Hub reads it every 15 minutes and never changes these rows unless you create a Hub job from one.</p>' +
+      (typeof projTabs === 'function' ? projTabs('planjobs') : '');
+    if (PL.error) return head + '<div class="warn">' + esc(PL.error) + '</div>';
+    var x = PL.data;
+    if (!x) return head + '<div class="card empty">Loading…</div>';
+    if (!x.lastSync) return head + '<div class="card"><p style="margin-top:0"><b>Not switched on yet.</b> Press the button to read the planner now and every 15 minutes from then on. The first read can take a minute.</p><button class="btn teal" id="plsetup">Turn on reading the planner</button></div>';
+    var from = plAgo(14), q = PL.q.toLowerCase();
+    var keep = function(j, show){
+      if (show === 'hidden') return j.hidden;
+      if (j.hidden) return false;
+      if (show === 'current') return j.onSheet && !j.hubJobId && j.last >= from;
+      if (show === 'linked') return !!j.hubJobId;
+      if (show === 'past') return !j.hubJobId && (!j.onSheet || j.last < from);
+      return true;
+    };
+    var counts = {}; ['current', 'linked', 'past', 'all', 'hidden'].forEach(function(k){ counts[k] = x.jobs.filter(function(j){ return keep(j, k); }).length; });
+    var list = x.jobs.filter(function(j){ return keep(j, PL.show) && (!q || (j.name + ' ' + j.note + ' ' + j.hubName).toLowerCase().indexOf(q) > -1); })
+      .sort(function(a, b){ return PL.show === 'current' ? (a.first || '').localeCompare(b.first || '') || a.name.localeCompare(b.name) : (b.last || '').localeCompare(a.last || ''); });
+    var opt = function(v, l){ return '<option value="' + v + '"' + (PL.show === v ? ' selected' : '') + '>' + l + ' (' + counts[v] + ')</option>'; };
+    return head +
+      '<div class="btns" style="margin-bottom:14px"><button class="btn ghost" id="plsync">' + (x.syncOn ? 'Read the planner now' : 'Turn on reading the planner') + '</button>' +
+      (J.data && J.data.plannerUrl ? '<a class="btn ghost" href="' + esc(J.data.plannerUrl) + '" target="_blank" rel="noopener">Open the planner sheet</a>' : '') +
+      '<span class="small muted" style="align-self:center">Read ' + esc(staffWhen(x.lastSync)) + '</span></div>' +
+      '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="plq" placeholder="Search job or note…" value="' + esc(PL.q) + '"></div>' +
+      '<select id="plshow">' + opt('current', 'Not in the Hub: on now and coming up') + opt('linked', 'Linked to a Hub job') + opt('past', 'Not in the Hub: finished') + opt('all', 'All') + opt('hidden', 'Hidden') + '</select>' +
+      '<span class="count">' + list.length + '</span></div>' +
+      '<div class="card plist" style="padding:0">' + (list.length ? list.map(plRow).join('') : '<div class="empty" style="padding:20px">Nothing here.</div>') + '</div>' +
+      plAdminCard(x);
+  },
+  bind: function(){
+    if ($('plsetup')) $('plsetup').onclick = function(){ plRun(this, 'plannerSetup'); };
+    if ($('plsync')) $('plsync').onclick = function(){ plRun(this, PL.data.syncOn ? 'plannerSyncNow' : 'plannerSetup'); };
+    if ($('plq')) $('plq').addEventListener('input', function(e){ PL.q = e.target.value; var p = e.target.selectionStart; render(); var i = $('plq'); i.focus(); i.setSelectionRange(p, p); });
+    if ($('plshow')) $('plshow').onchange = function(e){ PL.show = e.target.value; render(); };
+    Array.prototype.forEach.call(document.querySelectorAll('select[data-plname]'), function(s){
+      s.onchange = function(){ PL.names[s.getAttribute('data-plname')] = s.value; };
+    });
+    if ($('plsavenames')) $('plsavenames').onclick = function(){ plSaveNames(null, this); };
+  }
+};
+
+function plRow(j){
+  var badge = j.hubJobId ? '<span class="badge ps-ready">In the Hub</span>' : j.hubMissing ? '<span class="badge ps-nocrew">Hub job deleted</span>' : (j.onSheet ? '<span class="badge ps-notcreated">Not in the Hub</span>' : '<span class="badge ps-past">No longer on the planner</span>');
+  var lines = '';
+  if (j.hubJobId) lines += '<div class="small muted" style="margin-top:3px">Hub job: ' + esc(j.hubName) + '</div>';
+  else if (j.suggest.length) lines += '<div class="pw">A Hub job has the same name: ' + esc(j.suggest.map(function(s){ return s.name; }).join(', ')) + '. Link it if it\'s the same job.</div>';
+  var btns = '<button class="btn ' + (j.hubJobId ? 'ghost' : 'teal') + ' xs" onclick="plOpen(\'' + plJs(j.id) + '\')">' + (j.hubJobId ? 'Details' : 'Who and when') + '</button>' +
+    (j.hubJobId ? '<button class="btn teal xs" onclick="go(\'job\',{id:\'' + plJs(j.hubJobId) + '\'})">Open job</button>' : '');
+  return '<div class="pr"><div style="flex:1 1 280px;min-width:0"><div class="pn2">' + esc(j.name) + (j.note ? '<span class="pl-tag">' + esc(j.note) + '</span>' : '') + '</div>' +
+    '<div class="small muted">' + j.people + (j.people === 1 ? ' person' : ' people') + ' · ' + j.days + (j.days === 1 ? ' day' : ' days') + ' with names</div>' + lines + '</div>' +
+    '<div class="small" style="text-align:right;min-width:170px">' + esc(plRange(j.first, j.last)) + '<div style="margin-top:5px">' + badge + '</div></div>' +
+    '<div class="btns" style="flex:0 0 auto">' + btns + '</div></div>';
+}
+
+/* ---------- reading, names, problems ---------- */
+function plAdminCard(x){
+  var staffOpts = function(cur){
+    return '<option value="">(Leave for now)</option><option value="IGNORE"' + (cur === 'IGNORE' ? ' selected' : '') + '>Not a person / ignore</option>' +
+      x.staff.map(function(s){ return '<option value="' + esc(s.id) + '"' + (cur === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('');
+  };
+  var um = x.unmatched || [];
+  return '<div class="card" style="margin-top:16px"><h3>Reading the planner</h3>' +
+    '<p class="small muted" style="margin-top:0">' + (x.syncOn ? 'Read every 15 minutes, all month tabs. ' : '<b>The 15-minute timer is off.</b> ') +
+    (x.canWrite ? 'Each typed-in job row gets an ID in a hidden <b>HUB ID</b> column on the right, so the same job keeps the same ID from week to week.'
+                : '<b>The Hub can only view this planner</b>, so it can\'t add the hidden HUB ID column. Jobs are matched by name.') + '</p>' +
+    '<details style="margin-top:6px"' + (um.length ? ' open' : '') + '><summary class="small"><b>Names on the planner not linked to a profile</b> (' + um.length + ')</summary>' +
+      '<p class="small muted">Link each name once and the Hub remembers it for every job and month. "Fits more than one person" means two people share that name (e.g. two Johns): pick the right one. Choose <b>Not a person</b> for things like "Hotel" or "Training".</p>' +
+      um.map(function(u){ return '<div class="pl-nm"><div><b>' + esc(u.name) + '</b><div class="small muted">' + u.count + (u.count === 1 ? ' day' : ' days') + (u.last ? ', last ' + esc(staffDay(u.last)) : '') + (u.many ? ' · fits more than one person' : '') + '</div></div>' +
+        '<select data-plname="' + esc(u.name) + '">' + staffOpts(PL.names[u.name] || '') + '</select></div>'; }).join('') +
+      (um.length ? '<div class="btns" style="margin-top:12px"><button class="btn teal" id="plsavenames">Save and read the planner again</button></div>' : '<div class="small muted">None.</div>') + '</details>' +
+    '<details style="margin-top:10px"><summary class="small"><b>Names already linked</b> (' + (x.links || []).length + ')</summary>' +
+      (x.links || []).map(function(l){ return '<div class="pl-nm"><div>' + esc(l.name) + '</div><div style="display:flex;gap:8px;align-items:center"><span style="flex:1">' + esc(l.who) + '</span><button class="btn ghost xs" onclick="plForget(\'' + plJs(l.name) + '\',this)">Remove</button></div></div>'; }).join('') +
+      '<p class="small muted">A name is linked automatically when it certainly fits one person: their "Name on planner", full name, known-as name, or a first name or short form ("John B", "I Popa") only one active person has. Those aren\'t listed here.</p></details>' +
+    '<details style="margin-top:10px"><summary class="small"><b>Problems</b> (' + (x.problems || []).length + ')</summary>' +
+      ((x.problems || []).length ? x.problems.map(function(p){ return '<div class="slog"><b>' + esc(p.problem) + '</b><div class="small muted">' + esc([p.tab, p.cell].filter(Boolean).join(' ')) + '</div></div>'; }).join('') : '<div class="small muted">None.</div>') + '</details></div>';
+}
+function plRun(btn, fn){
+  btn.disabled = true; btn.textContent = 'Reading the planner… (up to a minute)';
+  call(fn, [], function(x){
+    var s = x.summary || {};
+    plSet(x, 'Read ' + (s.jobs || 0) + ' jobs' + (s.created ? ', ' + s.created + ' new' : '') + (s.unmatched ? ' · ' + s.unmatched + ' names to link' : ''));
+  }, function(){ btn.disabled = false; btn.textContent = 'Try again'; });
+}
+function plSaveNames(links, btn){
+  links = links || Object.keys(PL.names).filter(function(n){ return PL.names[n]; }).map(function(n){ return { name:n, staffId:PL.names[n] }; });
+  if (!links.length) { toast('Choose a person for at least one name'); return; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving and reading the planner…'; }
+  call('plannerSetNames', [links], function(x){ PL.names = {}; PL.job = {}; PL.person = {}; plSet(x, 'Saved'); }, function(){ if (btn) { btn.disabled = false; btn.textContent = 'Try again'; } });
+}
+function plForget(name, btn){ if (confirm('Remove the link for "' + name + '"?')) plSaveNames([{ name:name, staffId:'' }], btn); }
+
+/* ---------- one job ---------- */
+function plOpen(id){
+  PL.open = id; plDraw();
+  call('plannerJob', [id], function(x){ PL.job[id] = x; if (PL.open === id) plDraw(); });
+}
+function plDraw(){
+  var j = plFind(PL.open); if (!j) return;
+  var x = PL.job[j.id];
+  var top = staffHead(j.name, [j.note, plRange(j.first, j.last)].filter(Boolean).join(' · '));
+  if (!x) { openStaffDrawer(top + '<div class="db"><div class="muted small">Loading…</div></div>'); return; }
+  var hub = '';
+  if (j.hubJobId) hub = '<div class="notes" style="margin-bottom:14px">In the Hub as <b>' + esc(j.hubName) + '</b>. <a href="#" onclick="closeStaffDrawer();go(\'job\',{id:\'' + plJs(j.hubJobId) + '\'});return false">Open the job</a></div>';
+  else hub = '<div class="jwarn" style="margin:0 0 14px">Typed straight onto the planner. It isn\'t a Hub job yet, so it has no crew, RAMS, pickups or site details in the Hub.</div>';
+  var ppl = '<h4 class="small muted" style="margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">People on the planner (' + x.people.length + ')</h4>' +
+    (x.people.length ? x.people.map(function(p){
+      var typed = p.asTyped.filter(function(t){ return t.toLowerCase() !== p.name.toLowerCase(); });
+      return '<div class="pl-p"><div style="flex:1;min-width:0"><div>' + (p.staffId ? '<a href="#" class="link" onclick="closeStaffDrawer();go(\'staffp\',{id:\'' + plJs(p.staffId) + '\'});return false">' + esc(p.name) + '</a>' : esc(p.name) + '<span class="pl-tag pl-none">Not linked to a profile</span>') +
+        (p.upcoming ? '<span class="pl-tag">Coming up</span>' : '') + '</div>' +
+        '<div class="small muted">' + p.days + (p.days === 1 ? ' day' : ' days') + ', ' + esc(plRange(p.first, p.last)) + (typed.length ? ' · typed as ' + esc(typed.join(', ')) : '') + '</div></div></div>';
+    }).join('') : '<div class="muted small">Nobody named on this job yet.</div>');
+  var days = '<details style="margin-top:14px"><summary class="small"><b>Day by day</b> (' + x.days.length + ')</summary>' +
+    x.days.map(function(d){ return '<div class="pl-day"><b>' + esc(plDay(d.date)) + '</b> ' + d.people.map(function(p){ return esc(p.name); }).join(', ') + '</div>'; }).join('') + '</details>';
+  var foot = '<div class="df" style="flex-wrap:wrap">' +
+    '<button class="btn ghost" onclick="plSetHidden(' + (!j.hidden) + ')">' + (j.hidden ? 'Show again' : 'Hide') + '</button>' +
+    '<button class="btn ghost" onclick="plMergeOpen()">Same job as…</button>' +
+    (j.hubJobId ? '<button class="btn ghost" onclick="plUnlink()">Unlink</button>' :
+      '<button class="btn ghost" onclick="plLinkOpen()">Link a Hub job</button><button class="btn teal" onclick="plAdoptOpen()">Create a Hub job</button>') + '</div>';
+  openStaffDrawer(top + '<div class="db">' + hub + ppl + days + '</div>' + foot);
+}
+function plSetHidden(on){ call('plannerSetHidden', [PL.open, on], function(x){ closeStaffDrawer(); plSet(x, on ? 'Hidden' : 'Shown again'); }); }
+function plUnlink(){
+  if (!confirm('Stop linking this planner job to its Hub job? The Hub job stays as it is.')) return;
+  call('plannerLink', [PL.open, ''], function(x){ plSet(x, 'Unlinked'); plDraw(); });
+}
+function plLinkOpen(){
+  var j = plFind(PL.open); if (!j) return;
+  var sug = j.suggest.map(function(s){ return s.id; });
+  var near = function(h){ return j.first && h.from <= j.last && h.to >= j.first; };
+  var list = PL.data.hubJobs.slice().sort(function(a, b){ return (sug.indexOf(b.id) > -1) - (sug.indexOf(a.id) > -1) || near(b) - near(a) || b.from.localeCompare(a.from); });
+  openStaffDrawer(staffHead('Link a Hub job', j.name) +
+    '<div class="db"><p class="small muted" style="margin-top:0">For a job that\'s already in the Hub. Jobs with the same name or dates are listed first. The planner\'s rows aren\'t changed.</p>' +
+    '<div class="field"><label>Hub job</label><select id="pllj"><option value="">Choose the job…</option>' + list.map(function(h){
+      return '<option value="' + esc(h.id) + '">' + esc(h.name) + ' · ' + esc(jobRange(h.from, h.to)) + (sug.indexOf(h.id) > -1 ? ' ✓ same name' : near(h) ? ' ✓ same dates' : '') + '</option>'; }).join('') +
+    '</select></div><div class="error hide" id="serr"></div></div>' +
+    '<div class="df"><button class="btn ghost" onclick="plDraw()">Back</button><button class="btn teal" id="pllgo">Link</button></div>');
+  $('pllgo').onclick = function(){
+    var v = $('pllj').value; if (!v) return;
+    staffBusy('pllgo', 'Linking…');
+    call('plannerLink', [PL.open, v], function(x){ plSet(x, 'Linked'); plDraw(); }, function(e){ staffBusy('pllgo'); var er = $('serr'); er.textContent = e.message; er.classList.remove('hide'); });
+  };
+}
+function plMergeOpen(){
+  var j = plFind(PL.open); if (!j) return;
+  var others = PL.data.jobs.filter(function(o){ return o.id !== j.id; }).sort(function(a, b){ return a.name.localeCompare(b.name); });
+  openStaffDrawer(staffHead('Same job as…', j.name) +
+    '<div class="db"><p class="small" style="margin-top:0">Use this when one job has been typed two ways on the planner, e.g. "Wester Hailes HS" and "Wester Hailles HS". <b>' + esc(j.name) + '</b> is folded into the job you choose, now and in future weeks. The planner itself isn\'t changed.</p>' +
+    '<div class="field"><label>Merge into</label><select id="plmj"><option value="">Choose a job…</option>' + others.map(function(o){ return '<option value="' + esc(o.id) + '">' + esc(o.name + ' · ' + plRange(o.first, o.last)) + '</option>'; }).join('') + '</select></div></div>' +
+    '<div class="df"><button class="btn ghost" onclick="plDraw()">Back</button><button class="btn teal" id="plmgo">Merge</button></div>');
+  $('plmgo').onclick = function(){
+    var into = $('plmj').value; if (!into) return;
+    staffBusy('plmgo', 'Merging and reading the planner…');
+    call('plannerMerge', [PL.open, into], function(x){ PL.job = {}; plSet(x, 'Merged'); plOpen(into); }, function(){ staffBusy('plmgo'); });
+  };
+}
+
+/* ---------- create a Hub job from a typed-in job ---------- */
+function plAdoptOpen(){
+  var j = plFind(PL.open), x = PL.job[PL.open]; if (!j || !x) return;
+  var matched = x.people.filter(function(p){ return p.staffId && p.active; }).length;
+  var unmatched = x.people.filter(function(p){ return !p.staffId; }).map(function(p){ return p.name; });
+  openStaffDrawer(staffHead('Create a Hub job', j.name) +
+    '<div class="db"><p class="small" style="margin-top:0">Opens the job form filled in from the planner (' + esc(plRange(j.first, j.last)) + '). Check the dates and add the client and site, then save. After that:</p>' +
+    '<div class="schk" style="flex-direction:column;align-items:flex-start;gap:10px">' +
+      '<label><input type="checkbox" id="placrew"' + (matched ? ' checked' : ' disabled') + '>Add the ' + matched + ' operative' + (matched === 1 ? '' : 's') + ' named on the planner as the crew, on the days they\'re named</label>' +
+      '<label><input type="checkbox" id="placlear" checked>Clear the typed-in rows for this job on the planner, so it isn\'t on there twice (only weeks inside the job\'s dates)</label></div>' +
+    (unmatched.length ? '<div class="jwarn">Not linked to a profile, so they won\'t be added: ' + esc(unmatched.join(', ')) + '. Link their names on the From the planner page first, or add them to the crew by hand.</div>' : '') +
+    '<p class="small muted">Nothing is sent to anyone. RAMS, pickups and messages work as for any Hub job.</p></div>' +
+    '<div class="df"><button class="btn ghost" onclick="plDraw()">Back</button><button class="btn teal" id="plago">Continue to the job form</button></div>');
+  $('plago').onclick = function(){
+    J.plAdopt = { plannerId: j.id, crew: $('placrew').checked, clear: $('placlear').checked };
+    var today = jobToday();
+    var go2 = function(){ jobEdit('', { _pl: true, name: j.name.slice(0, 80), type: /welfare/i.test(j.name) ? 'Welfare' : 'Project',
+      from: j.first || today, to: j.last || j.first || today, notes: 'Typed onto the planner first (' + j.id + ').' }); };
+    if (!J.data) { call('jobsData', [], function(d){ J.data = d; go2(); }); } else go2();
+  };
+}
+(function(){
+  // only a form opened from here carries the adopt choices
+  if (typeof jobEdit === 'function') {
+    var edit = jobEdit;
+    jobEdit = function(id, pre){ if (!pre || !pre._pl) J.plAdopt = null; return edit(id, pre); };
+  }
+  // the job form calls projCreated once a new job made from "pre" is saved
+  var created = typeof projCreated === 'function' ? projCreated : null;
+  projCreated = function(jobId){
+    var a = J.plAdopt;
+    if (!a) { if (created) created(jobId); return; }
+    J.plAdopt = null;
+    toast('Job created. Linking it to the planner…');
+    call('plannerAdopt', [a.plannerId, jobId, { crew: a.crew, clear: a.clear }], function(r){
+      J.data = r.jobs; PL.data = r.planner; PL.job = {}; PL.person = {};
+      if (S.view === 'job' && J.open === jobId) render();
+      toast('Linked to the planner' + (r.message ? ': ' + r.message : ''));
+    }, function(e){ toast('The job was created, but linking it to the planner failed: ' + (e.message || e) + ' Use Link a Hub job.'); });
+  };
+})();
+
+/* ---------- staff profile: jobs on the planner ---------- */
+(function(){
+  var p = VIEWS.staffp;
+  if (!p) return;
+  var enter = p.enter, draw = p.render;
+  p.enter = function(o){ if (enter) enter(o); if (T.open) plPersonLoad(T.open); };
+  p.render = function(){
+    var h = draw.apply(this, arguments);
+    var person = T.open && staffFind(T.open);
+    if (!person) return h;
+    var marks = ['<div class="card" style="margin-top:16px"><h3>Activity</h3>', '<div class="small muted" style="margin-top:16px">Certificate scans'];
+    for (var i = 0; i < marks.length; i++) if (h.indexOf(marks[i]) > -1) return h.replace(marks[i], plPersonCard(person) + marks[i]);
+    return h + plPersonCard(person);
+  };
+})();
+function plPersonLoad(id){
+  call('plannerPerson', [id], function(x){ PL.person[id] = x; if (S.view === 'staffp' && T.open === id) render(); },
+    function(e){ PL.person[id] = { error: e.message || String(e) }; if (S.view === 'staffp' && T.open === id) render(); });
+}
+function plPersonCard(p){
+  var x = PL.person[p.id];
+  var head = '<div class="card" style="margin-top:16px"><h3>Jobs on the planner</h3>';
+  if (!x) return head + '<div class="muted small">Loading…</div></div>';
+  if (x.error) return head + '<div class="warn">' + esc(x.error) + '</div></div>';
+  if (!x.ready) return head + '<div class="muted small">The Hub isn\'t reading the planner yet (Jobs › From the planner).</div></div>';
+  if (!x.jobs.length) return head + '<div class="muted small">Not named on the planner. If they are, their name as typed there may need linking to this profile (Jobs › From the planner).</div></div>';
+  var canJob = roleIn('planner') !== 'None';
+  return head + '<div class="small" style="margin-bottom:10px">On the planner <b>' + x.last30 + (x.last30 === 1 ? ' day' : ' days') + '</b> in the last 30 days, <b>' + x.year + '</b> so far this year.</div>' +
+    x.jobs.slice(0, 30).map(function(j){
+      var open = j.hubJobId && canJob ? 'go(\'job\',{id:\'' + plJs(j.hubJobId) + '\'})' : (plAdmin() ? 'plFromProfile(\'' + plJs(j.id) + '\')' : '');
+      return '<div class="hrow"><span class="d">' + (open ? '<a href="#" class="link" onclick="' + open + ';return false">' + esc(j.name) + '</a>' : esc(j.name)) +
+        (j.upcoming ? ' <span class="pl-tag">Coming up</span>' : '') + (!j.hubJobId ? ' <span class="pl-tag">Typed on the planner</span>' : '') +
+        '<div class="small muted">' + esc(plRange(j.first, j.last)) + '</div></span><span class="small">' + j.days + (j.days === 1 ? ' day' : ' days') + '</span></div>';
+    }).join('') + (x.jobs.length > 30 ? '<div class="small muted" style="margin-top:8px">and ' + (x.jobs.length - 30) + ' more.</div>' : '') + '</div>';
+}
+function plFromProfile(id){
+  go('planjobs');
+  var tries = 0;
+  (function wait(){ if (PL.data) plOpen(id); else if (tries++ < 40) setTimeout(wait, 250); })();
+}
+
+/* (preview data removed by pages/build.js) */
+</script>
+
+<style>
   .eqst{display:inline-block;border-radius:10px;padding:2px 9px;font-size:12px;font-weight:600}
   .eq-yard{background:var(--teal-soft);color:var(--teal-dark)}
   .eq-site{background:var(--navy-soft);color:var(--navy)}
@@ -4868,10 +5168,10 @@ function hpAttentionAll(){
   $('hpAll').addEventListener('click', function(e){ if (e.target.closest('button.link')) closeStaffDrawer(); });
 }
 
-/* ---------- live jobs: what's on today, from the planner (Planner Admins) ---------- */
+/* ---------- live jobs: what's on today, from the planner (everyone with the Planner role) ---------- */
 var HP_LIVE = { data:null, loading:false, error:'' };
 var HP_TRUCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14h3M8 17h6"/></svg>';
-function hpLiveOk(){ return typeof roleIn === 'function' && roleIn('planner') === 'Admin' && hpHas('planner'); }
+function hpLiveOk(){ return typeof roleIn === 'function' && (roleIn('planner') === 'Admin' || roleIn('planner') === 'User') && hpHas('planner'); }
 function hpLiveLoad(fresh){
   if (HP_LIVE.loading) return;
   HP_LIVE.loading = true; HP_LIVE.error = '';
