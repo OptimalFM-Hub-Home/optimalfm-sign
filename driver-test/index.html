@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#313F7A">
+<title>OptimalFM TEST – Driver forms</title>
+<!-- Built by pages/build.js from pages/driver.html. Do not edit here.
+     A driver's handbook / medical questionnaire / Aviva claims card: talks to the Hub's driver API (Drivers.gs).
+     It holds no data or wording itself: everything comes from the Hub with the personal link. -->
+<style>
+  :root{--navy:#313F7A;--navy-soft:#e9ecf6;--teal:#1A9C8F;--teal-soft:#e3f4f2;--line:#e1e4ea;--muted:#667085;--text:#1d2433;--bad:#B42318;
+        --cn:#151d2c;--cy:#ffec17}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#f4f6f9;color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+  header{background:var(--navy);color:#fff;padding:14px 18px;position:sticky;top:0;z-index:5}
+  header .co{font-weight:800;letter-spacing:.02em;font-size:17px}
+  header .co span{color:#7fd6cc}
+  #bar{position:absolute;left:0;bottom:0;height:3px;background:#7fd6cc;width:0}
+  main{max-width:720px;margin:0 auto;padding:18px 16px 70px}
+  main.wide{max-width:980px}
+  h1{font-size:21px;color:var(--navy);margin:4px 0 6px}
+  h2{font-size:16px;color:var(--navy);margin:20px 0 8px}
+  p{margin:6px 0 10px}
+  .muted{color:var(--muted)} .small{font-size:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}
+  .tick{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1.5px solid #cfd4dc;border-radius:12px;padding:12px;margin:14px 0;cursor:pointer}
+  .tick.on{border-color:var(--teal);background:var(--teal-soft)}
+  .tick .bx{flex:0 0 26px;height:26px;border-radius:7px;border:2px solid #aab2bf;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;margin-top:1px}
+  .tick.on .bx{background:var(--teal);border-color:var(--teal)}
+  .pad{background:#fff;border:2px dashed #aab2bf;border-radius:14px;touch-action:none;width:100%;height:190px;display:block}
+  .btn{font:inherit;font-weight:700;border-radius:12px;padding:14px 18px;border:0;background:var(--teal);color:#fff;cursor:pointer;width:100%;margin-top:14px}
+  .btn.ghost{background:#fff;color:var(--navy);border:1.5px solid #cfd4dc;width:auto;padding:9px 14px;margin-top:8px}
+  .btn.navy{background:var(--cn)}
+  .btn:disabled{opacity:.55}
+  .err{color:var(--bad);font-size:14px;margin-top:10px;display:none}
+  .center{text-align:center;padding:40px 10px}
+  .big{font-size:52px}
+  label.f{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+  input.t,select.t,textarea.t{font:inherit;width:100%;padding:11px 12px;border:1.5px solid #cfd4dc;border-radius:10px;background:#fff;color:var(--text)}
+  textarea.t{min-height:84px;resize:vertical}
+  input.t:focus,select.t:focus,textarea.t:focus{outline:none;border-color:var(--teal)}
+  .ro{background:#f2f4f7}
+
+  /* ---------- handbook ---------- */
+  .doc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 18px 18px;font-size:16px}
+  .doc h1.title{text-align:center;font-size:22px;margin:16px 0 4px}
+  .doc h2{font-size:17px;margin:22px 0 6px;scroll-margin-top:70px}
+  .doc .toc{margin:2px 0 2px 10px}
+  .doc .toc a{color:var(--navy)}
+  .doc .li{display:flex;gap:8px;margin:3px 0}
+  .doc .li .n{flex:0 0 auto;min-width:16px;color:var(--muted)}
+  .doc img{max-width:100%;height:auto}
+  .doc .r{color:#d00000}
+  .doc table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0 14px}
+  .doc th,.doc td{border:1px solid #cfd4dc;padding:6px 7px;vertical-align:top;text-align:left}
+  .doc th{background:var(--navy-soft)}
+  .doc td.c{text-align:center;white-space:pre-line}
+  .doc td.l{white-space:pre-line}
+  .decl{background:var(--navy-soft);border-radius:12px;padding:6px 14px 14px;margin-top:10px}
+  .signed{background:var(--teal-soft);border-radius:12px;padding:12px 14px;margin:10px 0;font-weight:600}
+
+  /* ---------- medical ---------- */
+  .medtop{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .medtop img{height:56px;width:auto}
+  .medtop b{font-size:15px;letter-spacing:.04em}
+  .q{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;gap:10px;align-items:center;justify-content:space-between}
+  .q .qt{flex:1;font-size:15px}
+  .yn{display:flex;gap:6px;flex:0 0 auto}
+  .yn button{font:inherit;font-weight:700;font-size:14px;border:1.5px solid #cfd4dc;background:#fff;color:var(--navy);border-radius:9px;padding:8px 12px;min-width:56px;cursor:pointer}
+  .yn button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .q.miss{border-color:var(--bad)}
+  .medfoot{font-size:12px;color:var(--muted);text-align:center;margin-top:24px}
+
+  /* ---------- claims card (laid out like the Aviva card) ---------- */
+  .cc{background:#fff;border-radius:6px;padding:10px;box-shadow:0 1px 4px rgba(0,0,0,.12);margin:10px 0 16px;font-family:Arial,Helvetica,sans-serif;color:#111}
+  .cc img{display:block;width:100%;height:auto}
+  .cc .code{text-align:right;font-size:9px;font-weight:700;letter-spacing:.02em;margin:3px 2px 6px}
+  .cc .cols{display:grid;grid-template-columns:1fr 1fr}
+  .cc .col{min-width:0}
+  .cc .col + .col{border-left:1px dashed #e3a0a8}
+  .cc .barimg{background:var(--cn)}
+  .cc .fields{padding:12px 12px 8px}
+  .cc .fl{display:flex;align-items:flex-end;gap:6px;margin:0 0 12px;font-size:14px}
+  .cc .fl span{flex:0 0 auto;max-width:60%;line-height:1.25}
+  .cc .fl input{flex:1;min-width:60px}
+  .cc .fs{margin:0 0 14px;font-size:14px}
+  .cc .fs input{display:block;width:100%;margin-top:14px}
+  .cc input.u{font:inherit;font-family:"Courier New",monospace;font-weight:700;font-size:15px;color:#0b2a8a;border:0;border-bottom:1.3px solid #333;border-radius:0;padding:3px 2px;background:transparent}
+  .cc input.u:focus{outline:none;border-bottom:2px solid var(--teal);background:#fffbe0}
+  .cc .safe{background:var(--cn);color:#fff;display:grid;grid-template-columns:1fr 1fr;align-items:center}
+  .cc .safe .l{text-align:center;font-weight:700;font-size:14px;line-height:1.35;padding:12px 8px}
+  .cc .safe .l u{text-underline-offset:2px}
+  .cc .safe .r{padding:12px 16px}
+  .cc .sticker{display:block;background:#fff;color:#111;font-weight:700;font-size:16px;padding:10px 12px;text-decoration:none;border-radius:2px;transform:rotate(-0.6deg)}
+  .cc .other{padding:14px 14px 10px;font-size:17px;line-height:1.38}
+  .cc .other b{display:block}
+  .cc .drv{padding:12px 12px 8px;font-size:13.5px;line-height:1.35}
+  .cc .drv ol{margin:4px 0 8px;padding-left:0;list-style:none}
+  .cc .drv li{margin:0 0 4px;padding-left:16px;text-indent:-16px}
+  .cc canvas{width:100%;display:block;touch-action:manipulation;cursor:crosshair}
+  .marks{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin-top:4px}
+  .photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .photos div{position:relative}
+  .photos img{width:92px;height:92px;object-fit:cover;border-radius:8px;display:block}
+  .photos button{position:absolute;top:-6px;right:-6px;border:0;border-radius:50%;width:24px;height:24px;background:#B42318;color:#fff;font-weight:700;cursor:pointer}
+  .show{position:fixed;inset:0;background:#fff;z-index:20;overflow:auto;padding:14px}
+  .show .in{max-width:560px;margin:0 auto}
+  .show .kv{font-size:17px;margin:0 0 10px}
+  .show .kv b{display:block;font-family:"Courier New",monospace;font-size:20px;color:#0b2a8a}
+  @media (max-width:700px){
+    main.wide{padding:12px 8px 70px}
+    .cc{padding:6px}
+    .cc .cols,.cc .safe{grid-template-columns:1fr}
+    .cc .col + .col{border-left:0;border-top:1px dashed #e3a0a8;margin-top:8px}
+    .cc .other{font-size:16px}
+  }
+</style>
+</head>
+<body>
+<header><div class="co">OptimalFM TEST <span>· Driver forms</span></div><div id="bar"></div></header>
+<main id="main"><div class="center muted">Loading…</div></main>
+
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycbyF0L0bhBhVZgyCGeUXFN1rbJetqAQ2b6znSV73AISxQ3C371b7WeT8daw8Ynk1LVI/exec';
+var TOKEN = (location.search.match(/[?&]s=([a-f0-9]+)/i) || [])[1] || '';
+var X = null, SIG = { drawn:false }, AGREE = false, READ = false;
+var DRAFT_KEY = 'drvDraft_' + TOKEN.slice(0, 16);
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function api(op, extra){
+  var body = { api:'driver', op:op, s:TOKEN }; for (var k in (extra || {})) body[k] = extra[k];
+  var tries = 0;
+  return new Promise(function(ok, fail){
+    (function go(){
+      fetch(API_URL, { method:'POST', credentials:'omit', cache:'no-store', redirect:'follow', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(body) })
+        .then(function(r){ return r.json(); })
+        .then(ok, function(){ if (++tries < 3) setTimeout(go, 1500); else fail(new Error('Couldn\'t reach the office system. Check your signal or Wi-Fi and try again.')); });
+    })();
+  });
+}
+function stop(title, msg, good){
+  $('main').className = '';
+  $('main').innerHTML = '<div class="center"><div class="big">' + (good ? '✅' : 'ℹ️') + '</div><h1>' + esc(title) + '</h1><p class="muted">' + esc(msg) + '</p></div>';
+}
+function showErr(m){ var e = $('err'); e.textContent = m; e.style.display = 'block'; }
+function busy(on, label){ var b = $('go'); b.disabled = on; b.textContent = label; }
+function draftSave(o){ try { localStorage.setItem(DRAFT_KEY, JSON.stringify(o)); } catch (e) {} }
+function draftLoad(){ try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) { return null; } }
+function draftClear(){ try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} }
+function runs(r){
+  return (r || []).map(function(x){
+    var h = esc(x[0]), f = x[1] || '';
+    if (f.indexOf('b') > -1) h = '<b>' + h + '</b>';
+    if (f.indexOf('i') > -1) h = '<i>' + h + '</i>';
+    if (f.indexOf('u') > -1) h = '<u>' + h + '</u>';
+    if (f.indexOf('r') > -1) h = '<span class="r">' + h + '</span>';
+    if (x[2] && /^https?:\/\//.test(x[2])) h = '<a href="' + esc(x[2]) + '" target="_blank" rel="noopener">' + h + '</a>';
+    return h;
+  }).join('');
+}
+function sigPad(){
+  var c = $('pad'), ctx, last = null, ratio = Math.max(1, window.devicePixelRatio || 1);
+  function size(){ var r = c.getBoundingClientRect(); c.width = r.width * ratio; c.height = r.height * ratio; ctx = c.getContext('2d'); ctx.scale(ratio, ratio); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'; ctx.fillStyle = '#111'; SIG.drawn = false; }
+  size();
+  function pt(e){ var r = c.getBoundingClientRect(); return { x:e.clientX - r.left, y:e.clientY - r.top }; }
+  c.onpointerdown = function(e){ e.preventDefault(); c.setPointerCapture(e.pointerId); last = pt(e); ctx.beginPath(); ctx.arc(last.x, last.y, 1.1, 0, 7); ctx.fill(); };
+  c.onpointermove = function(e){ if (!last) return; e.preventDefault(); var p = pt(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; SIG.drawn = true; };
+  c.onpointerup = c.onpointercancel = function(){ last = null; };
+  $('clr').onclick = size;
+}
+function tickBox(id, html){ return '<div class="tick" id="' + id + '"><div class="bx">✓</div><div>' + html + '</div></div>'; }
+function bindTick(id){ $(id).onclick = function(){ AGREE = !AGREE; $(id).classList.toggle('on', AGREE); }; }
+var SIGN_HTML = '<h2>Sign with your finger</h2><canvas class="pad" id="pad"></canvas><button type="button" class="btn ghost" id="clr">Clear</button>';
+
+/* ======================= DRIVER HANDBOOK ======================= */
+function handbook(x){
+  var D = x.doc, blocks = D.blocks, h = '';
+  for (var i = 0; i < blocks.length; i++) {
+    var b = blocks[i], id = b.id ? ' id="' + esc(b.id) + '"' : '';
+    if (b.k === 'img') h += '<p style="text-align:' + (b.src === 'ofmLogo' ? 'left' : 'center') + '"><img src="' + x.images[b.src] + '" alt="" style="' + (b.src === 'ofmLogo' ? 'height:46px;width:auto' : 'width:330px') + '"></p>';
+    else if (b.k === 'title') h += '<h1 class="title"' + id + '>' + runs(b.r) + '</h1>';
+    else if (b.k === 'h') h += '<h2' + id + '>' + runs(b.r) + '</h2>';
+    else if (b.k === 'toc') h += '<div class="toc">' + (b.to ? '<a href="#' + esc(b.to) + '">' + runs(b.r) + '</a>' : runs(b.r)) + '</div>';
+    else if (b.k === 'li') h += '<div class="li"' + id + ' style="margin-left:' + (b.lvl * 22) + 'px"><span class="n">' + (b.n ? esc(b.n) : '•') + '</span><span>' + runs(b.r) + '</span></div>';
+    else if (b.k === 'table') h += '<div style="overflow-x:auto"><table><tr>' + b.head.map(function(t){ return '<th>' + esc(t) + '</th>'; }).join('') + '</tr>' +
+      b.rows.map(function(r){ return '<tr>' + r.map(function(t, j){ return '<td class="' + (j ? 'c' : 'l') + '">' + esc(t) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+    else if (b.k === 'decl') h += declForm(x);
+    else if (blocks[i + 1] && blocks[i + 1].k === 'decl' && !x.signedOn) h += tickBox('agree', runs(b.r));   // the declaration sentence is what they tick
+    else h += '<p' + id + '>' + runs(b.r) + '</p>';
+  }
+  $('main').innerHTML = (x.signedOn ? '<div class="signed">You signed the declaration on ' + esc(x.signedOn) + '. You can read the handbook here at any time.</div>' :
+    '<h1>Read your driver handbook</h1><p class="muted">' + esc(x.name) + ' · please read it all, then sign the declaration at the end.</p>') +
+    '<div class="doc">' + h + '</div>';
+  if (x.signedOn) return;
+  bindTick('agree');
+  sigPad();
+  var d = draftLoad() || {};
+  if (d.department) $('dept').value = d.department;
+  if (d.name) $('dname').value = d.name;
+  ['dept', 'dname'].forEach(function(k){ $(k).onchange = function(){ draftSave({ name:$('dname').value, department:$('dept').value }); }; });
+  // read to the end: the declaration has come into view
+  var seen = function(){
+    var r = $('decl').getBoundingClientRect();
+    var pct = Math.min(1, (window.scrollY + window.innerHeight) / (document.body.scrollHeight || 1));
+    $('bar').style.width = Math.round(pct * 100) + '%';
+    if (r.top < window.innerHeight) READ = true;
+  };
+  window.addEventListener('scroll', seen, { passive:true }); seen();
+  $('go').onclick = function(){
+    $('err').style.display = 'none';
+    if (!READ) { showErr('Please read to the end of the handbook first.'); return; }
+    if (!$('dname').value.trim()) { showErr('Please enter your name.'); return; }
+    if (!$('dept').value) { showErr('Please choose your department.'); return; }
+    if (!AGREE) { showErr('Please tick to confirm the declaration.'); return; }
+    if (!SIG.drawn) { showErr('Please sign in the box.'); return; }
+    busy(true, 'Sending…');
+    api('submit', { data:{ read:true, agree:true, name:$('dname').value, department:$('dept').value, signature:$('pad').toDataURL('image/png') } }).then(function(r){
+      if (r.status === 'ok') { draftClear(); stop('All done, thank you', 'Your signed declaration has been sent to the office. Keep this link: you can read the handbook again at any time.', true); return; }
+      if (r.status !== 'error') { stop(r.title || 'Sorry', r.message || '', r.status === 'done'); return; }
+      busy(false, 'Sign and send'); showErr(r.message);
+    }, function(er){ busy(false, 'Sign and send'); showErr(er.message); });
+  };
+}
+function declForm(x){
+  var D = x.doc.decl;
+  if (x.signedOn) return '<div class="signed">Signed on ' + esc(x.signedOn) + '.</div>';
+  return '<div class="decl" id="decl">' +
+    '<label class="f" for="dname">' + esc(D.name) + '</label><input class="t" id="dname" value="' + esc(x.name) + '" autocomplete="name">' +
+    '<label class="f" for="dept">' + esc(D.department) + '</label><select class="t" id="dept"><option value="">Choose…</option>' +
+    D.departments.map(function(d){ return '<option>' + esc(d) + '</option>'; }).join('') + '</select>' +
+    '<label class="f">' + esc(D.date) + '</label><input class="t ro" value="' + esc(x.today) + '" readonly>' +
+    SIGN_HTML + '<div class="err" id="err"></div><button class="btn" id="go">Sign and send</button></div>';
+}
+
+/* ======================= MEDICAL QUESTIONNAIRE ======================= */
+function medical(x){
+  var M = x.doc, pf = x.prefill || {}, d = draftLoad() || {};
+  var A = d.answers || { you:pf.you || [], nok:pf.nok || {}, now:[], nowDetails:[], hist:M.hist.map(function(){ return ['', '']; }), histDetails:'', more:[] };
+  var yn = function(key, v){ return '<div class="yn" data-k="' + key + '"><button type="button" data-v="Yes" class="' + (v === 'Yes' ? 'on' : '') + '">' + esc(M.yes) + '</button>' +
+    '<button type="button" data-v="No" class="' + (v === 'No' ? 'on' : '') + '">' + esc(M.no) + '</button></div>'; };
+  var q = function(key, text, v){ return '<div class="q" id="q_' + key + '"><div class="qt">' + esc(text) + '</div>' + yn(key, v) + '</div>'; };
+  var inp = function(id, label, v, area){ return '<label class="f" for="' + id + '">' + esc(label) + '</label>' + (area ? '<textarea class="t" id="' + id + '">' + esc(v) + '</textarea>' : '<input class="t" id="' + id + '" value="' + esc(v) + '">'); };
+  var nok = A.nok || {};
+  var h = '<div class="medtop"><img src="' + x.images.logo + '" alt=""><b>' + esc(M.confidential) + '</b></div>' +
+    '<h1 style="text-align:center;margin-top:14px">' + esc(M.title) + '</h1>' + M.intro.map(function(t){ return '<p><b>' + esc(t) + '</b></p>'; }).join('') +
+    '<div class="card">' + M.you.map(function(l, i){ return inp('you' + i, l, (A.you || [])[i] || '', i === 1); }).join('') + '</div>' +
+    '<h2>' + esc(M.nokHead) + '</h2><div class="card">' + inp('nk_name', M.nok.name, nok.name || '') + inp('nk_rel', M.nok.rel, nok.rel || '') + inp('nk_address', M.nok.address, nok.address || '', true) +
+    '<label class="f">' + esc(M.nok.tel) + '</label>' + M.nok.phones.map(function(l, i){ var k = ['home', 'mobile', 'work'][i]; return inp('nk_' + k, l, nok[k] || ''); }).join('') + '</div>' +
+    '<h2>' + esc(M.nowHead) + '</h2>' + M.now.map(function(t, i){ return q('now' + i, t, (A.now || [])[i]); }).join('') +
+    '<div class="card">' + M.nowDetails.map(function(l, i){ return inp('nowd' + i, l, (A.nowDetails || [])[i] || '', true); }).join('') + '</div>' +
+    '<h2>' + esc(M.histHead) + '</h2>' + M.hist.map(function(pair, i){ return q('h' + i + '_0', pair[0], (A.hist[i] || [])[0]) + q('h' + i + '_1', pair[1], (A.hist[i] || [])[1]); }).join('') +
+    '<div class="card">' + inp('histd', M.histDetails, A.histDetails || '', true) + '</div>' +
+    '<h2>' + esc(M.moreHead) + '</h2>' + M.more.map(function(t, i){ return q('more' + i, t, (A.more || [])[i]); }).join('') +
+    '<p style="margin-top:18px"><b>' + esc(M.thanks) + '</b></p>' + tickBox('agree', '<b>' + esc(M.confirm) + '</b>') +
+    '<div class="muted small">' + esc(M.signature) + '</div>' + SIGN_HTML +
+    '<p class="small muted">' + esc(M.date) + ' ' + esc(x.today) + '</p>' +
+    '<div class="err" id="err"></div><button class="btn" id="go">Sign and send</button>' +
+    '<div class="medfoot">' + M.footer.map(esc).join('<br>') + '</div>';
+  $('main').innerHTML = h;
+  bindTick('agree');
+  sigPad();
+  var collect = function(){
+    var v = function(id){ return $(id) ? $(id).value : ''; };
+    var pick = function(k){ var b = document.querySelector('.yn[data-k="' + k + '"] button.on'); return b ? b.getAttribute('data-v') : ''; };
+    return { you:M.you.map(function(l, i){ return v('you' + i); }),
+      nok:{ name:v('nk_name'), rel:v('nk_rel'), address:v('nk_address'), home:v('nk_home'), mobile:v('nk_mobile'), work:v('nk_work') },
+      now:M.now.map(function(t, i){ return pick('now' + i); }), nowDetails:M.nowDetails.map(function(l, i){ return v('nowd' + i); }),
+      hist:M.hist.map(function(p, i){ return [pick('h' + i + '_0'), pick('h' + i + '_1')]; }), histDetails:v('histd'),
+      more:M.more.map(function(t, i){ return pick('more' + i); }) };
+  };
+  $('main').addEventListener('click', function(e){
+    var b = e.target.closest('.yn button'); if (!b) return;
+    Array.prototype.forEach.call(b.parentNode.children, function(c){ c.classList.toggle('on', c === b); });
+    b.closest('.q').classList.remove('miss');
+    draftSave({ answers:collect() });
+  });
+  $('main').addEventListener('input', function(){ draftSave({ answers:collect() }); });
+  $('go').onclick = function(){
+    $('err').style.display = 'none';
+    var a = collect(), first = null;
+    Array.prototype.forEach.call(document.querySelectorAll('.q'), function(el){
+      var on = el.querySelector('button.on'); el.classList.toggle('miss', !on); if (!on && !first) first = el;
+    });
+    if (!a.you[0].trim()) { showErr('Please enter your full name.'); $('you0').focus(); return; }
+    if (first) { showErr('Please answer Yes or No to every question.'); first.scrollIntoView({ behavior:'smooth', block:'center' }); return; }
+    if (a.now.some(function(v, i){ return i === 0 ? v === 'No' : v === 'Yes'; }) && !a.nowDetails.join('').trim()) { showErr('Please give brief details for your Current Health answers.'); $('nowd0').focus(); return; }
+    if (a.hist.some(function(p){ return p[0] === 'Yes' || p[1] === 'Yes'; }) && !a.histDetails.trim()) { showErr('Please give brief details for your Medical History answers.'); $('histd').focus(); return; }
+    if (!AGREE) { showErr('Please tick to confirm the information given is correct.'); return; }
+    if (!SIG.drawn) { showErr('Please sign in the box.'); return; }
+    busy(true, 'Sending…');
+    api('submit', { data:{ answers:a, agree:true, signature:$('pad').toDataURL('image/png') } }).then(function(r){
+      if (r.status === 'ok') { draftClear(); stop('All done, thank you', 'Your signed questionnaire has been sent to the office.', true); return; }
+      if (r.status !== 'error') { stop(r.title || 'Sorry', r.message || '', r.status === 'done'); return; }
+      busy(false, 'Sign and send'); showErr(r.message);
+    }, function(er){ busy(false, 'Sign and send'); showErr(er.message); });
+  };
+}
+
+/* ======================= CLAIMS REPORTING CARD ======================= */
+var CARD = { marks:[], photos:[] };
+function claims(x){
+  var C = x.doc, F = C.front, B = C.back, I = x.images, d = draftLoad() || {};
+  var collect = d.collect || [], pass = d.pass || x.pass || [];
+  CARD.marks = d.marks || [];
+  var num = (F.claimsNo.match(/[\d ]{10,}/) || [''])[0].replace(/\D/g, '');
+  var steps = B.steps.map(function(s){
+    if (s instanceof Array) return '<li>' + esc(s[0]) + '<br><span style="padding-left:16px">' + esc(s[1]) + '</span></li>';
+    return '<li>' + esc(s).replace(/^1\. Do not/, '1. <b>Do not</b>') + '</li>';
+  }).join('');
+  $('main').className = 'wide';
+  $('main').innerHTML = '<h1>Aviva claims reporting card</h1><p class="muted small">' + esc(x.name) + ' · fill this in at the scene, then send it to the office. ' +
+    (x.uses ? 'You\'ve sent ' + x.uses + ' before. ' : '') + 'Keep this link on your phone.</p>' +
+    '<div class="cc">' +
+      '<img src="' + I.head + '" alt="' + esc(F.title) + '"><div class="code">' + esc(F.code) + '</div>' +
+      '<div class="cols"><div class="col"><img class="barimg" src="' + I.collect + '" alt="' + esc(F.collectHead) + '"><div class="fields">' +
+        F.collect.map(function(l, i){ return '<label class="fl"><span>' + esc(l) + '</span><input class="u" data-c="' + i + '" value="' + esc(collect[i] || '') + '"' +
+          (/email/i.test(l) ? ' type="email" inputmode="email"' : /telephone/i.test(l) ? ' type="tel"' : /occupants/i.test(l) ? ' inputmode="numeric"' : /registration/i.test(l) ? ' autocapitalize="characters"' : '') + '></label>'; }).join('') +
+      '</div></div><div class="col"><img class="barimg" src="' + I.complete + '" alt="' + esc(F.passHead) + '"><div class="fields">' +
+        F.pass.map(function(l, i){ return '<label class="fs">' + esc(l) + '<input class="u" data-p="' + i + '" value="' + esc(pass[i] || '') + '"' + (/registration/i.test(l) ? ' autocapitalize="characters"' : '') + '></label>'; }).join('') +
+      '</div></div></div>' +
+      '<div class="safe"><div class="l">' + esc(F.safe[0]) + '<br>' + esc(F.safe[1]) + '<br><u>' + esc(F.safe[2]) + '</u></div>' +
+        '<div class="r"><a class="sticker" href="tel:' + esc(num) + '">' + esc(F.claimsNo) + '</a></div></div>' +
+    '</div>' +
+    '<div class="cc">' +
+      '<img src="' + I.head + '" alt="' + esc(B.title) + '"><div class="code">' + esc(B.code) + '</div>' +
+      '<div class="cols"><div class="col"><img src="' + I.other + '" alt="' + esc(B.otherHead) + '"><div class="other">' + esc(B.other) +
+        '<p style="margin-top:18px"><b>' + esc(B.noticeHead) + '</b><b>' + esc(B.notice) + '</b></p></div></div>' +
+      '<div class="col"><img src="' + I.driver + '" alt="' + esc(B.driverHead) + '"><div class="drv"><b>' + esc(B.actionHead) + '</b><ol>' + steps + '</ol>' +
+        '<p>' + esc(B.indicate) + '</p><canvas id="veh"></canvas><div class="marks"><span id="mcount"></span><button type="button" class="btn ghost" id="mclr" style="margin:0">Clear the Xs</button></div></div></div></div>' +
+    '</div>' +
+    '<div class="card"><h2 style="margin-top:0">Photos</h2><p class="small muted">Add photos of the vehicle positions, the damage and the road markings.</p>' +
+      '<input type="file" id="ph" accept="image/*" multiple style="display:none"><button type="button" class="btn ghost" id="phb" style="margin-top:0">+ Add photos</button><div class="photos" id="phs"></div></div>' +
+    '<button type="button" class="btn navy" id="showOther">Show the other party our details</button>' +
+    '<div class="err" id="err"></div><button class="btn" id="go">Send to the office</button>';
+  // fields: keep a draft on the phone so nothing is lost if the page closes
+  var save = function(){ draftSave({ collect:vals('c', F.collect.length), pass:vals('p', F.pass.length), marks:CARD.marks }); };
+  $('main').addEventListener('input', save);
+  vehicles(I, save);
+  $('phb').onclick = function(){ $('ph').click(); };
+  $('ph').onchange = function(){ addPhotos(this.files); this.value = ''; };
+  $('showOther').onclick = function(){ showOther(C, num); };
+  $('go').onclick = function(){
+    $('err').style.display = 'none';
+    var c = vals('c', F.collect.length);
+    if (!c.some(function(v){ return v.trim(); })) { showErr('Please fill in the other party\'s details first.'); return; }
+    busy(true, CARD.photos.length ? 'Sending (with ' + CARD.photos.length + ' photo' + (CARD.photos.length > 1 ? 's' : '') + ')…' : 'Sending…');
+    api('submit', { data:{ collect:c, pass:vals('p', F.pass.length), photos:CARD.photos, marks:CARD.marks.length ? $('veh').toDataURL('image/png') : '', marked:CARD.marks.length } }).then(function(r){
+      if (r.status === 'ok') {
+        draftClear();
+        $('main').className = '';
+        $('main').innerHTML = '<div class="center"><div class="big">✅</div><h1>Sent to the office</h1><p class="muted">Your claims report ' + esc(r.ref) + ' has been sent. ' +
+          'Remember to call Aviva on the number on the card if you haven\'t already.</p><p><a class="sticker" style="display:inline-block;background:#fff;border:1px solid #ccc;padding:10px 14px;color:#111;font-weight:700;text-decoration:none" href="tel:' + esc(num) + '">' + esc(F.claimsNo) + '</a></p>' +
+          '<button class="btn ghost" onclick="location.reload()">Start a new card</button></div>';
+        return;
+      }
+      if (r.status !== 'error') { stop(r.title || 'Sorry', r.message || '', r.status === 'done'); return; }
+      busy(false, 'Send to the office'); showErr(r.message);
+    }, function(er){ busy(false, 'Send to the office'); showErr(er.message); });
+  };
+}
+function vals(k, n){ var o = []; for (var i = 0; i < n; i++) { var el = document.querySelector('[data-' + k + '="' + i + '"]'); o.push(el ? el.value : ''); } return o; }
+
+/* the three vehicle drawings: tap to put an X where it was hit (tap an X again to take it off) */
+function vehicles(I, save){
+  var c = $('veh'), names = ['moto', 'car', 'van'], imgs = [], left = names.length;
+  names.forEach(function(n, i){ var im = new Image(); im.onload = function(){ if (--left === 0) draw(); }; im.src = I[n]; imgs[i] = im; });
+  var W = 900, H = 520;   // drawing units; marks are kept as fractions
+  c.width = W; c.height = H;
+  function layout(){
+    var gap = 40, sc = Math.min.apply(null, imgs.map(function(im){ return (H - 20) / im.height; }));
+    var tw = imgs.reduce(function(s, im){ return s + im.width * sc; }, 0) + gap * 2, x = (W - tw) / 2;
+    return imgs.map(function(im){ var w = im.width * sc, h = im.height * sc, r = { x:x, y:(H - h) / 2, w:w, h:h }; x += w + gap; return r; });
+  }
+  function draw(){
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    layout().forEach(function(r, i){ ctx.drawImage(imgs[i], r.x, r.y, r.w, r.h); });
+    ctx.strokeStyle = '#d00000'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    CARD.marks.forEach(function(m){ var x = m[0] * W, y = m[1] * H, s = 18; ctx.beginPath(); ctx.moveTo(x - s, y - s); ctx.lineTo(x + s, y + s); ctx.moveTo(x + s, y - s); ctx.lineTo(x - s, y + s); ctx.stroke(); });
+    $('mcount').textContent = CARD.marks.length ? CARD.marks.length + ' X' + (CARD.marks.length > 1 ? 's' : '') + ' marked' : 'Tap a vehicle to put an X';
+  }
+  c.addEventListener('click', function(e){
+    var r = c.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+    var near = -1;
+    CARD.marks.forEach(function(m, i){ if (Math.abs(m[0] - fx) * W < 28 && Math.abs(m[1] - fy) * H < 28) near = i; });
+    if (near > -1) CARD.marks.splice(near, 1); else if (CARD.marks.length < 30) CARD.marks.push([fx, fy]);
+    draw(); save();
+  });
+  $('mclr').onclick = function(){ CARD.marks = []; draw(); save(); };
+}
+
+function addPhotos(files){
+  Array.prototype.slice.call(files || []).forEach(function(f){
+    if (!/^image\//.test(f.type)) return;
+    if (CARD.photos.length >= 8) { showErr('You can add up to 8 photos.'); return; }
+    var url = URL.createObjectURL(f), im = new Image();
+    im.onload = function(){
+      var max = 1600, s = Math.min(1, max / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s);
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      if (CARD.photos.length < 8) CARD.photos.push(cv.toDataURL('image/jpeg', 0.72));
+      drawPhotos();
+    };
+    im.src = url;
+  });
+}
+function drawPhotos(){
+  $('phs').innerHTML = CARD.photos.map(function(p, i){ return '<div><img src="' + p + '" alt=""><button type="button" data-i="' + i + '" aria-label="Remove">×</button></div>'; }).join('');
+  Array.prototype.forEach.call($('phs').querySelectorAll('button'), function(b){ b.onclick = function(){ CARD.photos.splice(+b.getAttribute('data-i'), 1); drawPhotos(); }; });
+}
+
+/* "Complete, detach and pass to the other party": shown full screen, or sent to their phone */
+function showOther(C, num){
+  var F = C.front, B = C.back, p = vals('p', F.pass.length);
+  var text = F.pass.map(function(l, i){ return l + ' ' + (p[i] || ''); }).join('\n') + '\n\n' + F.claimsNo + '\n\n' + B.otherHead + '\n' + B.other + '\n\n' + B.noticeHead + '\n' + B.notice;
+  var o = document.createElement('div');
+  o.className = 'show';
+  o.innerHTML = '<div class="in"><div class="cc" style="padding:6px"><img src="' + X.images.complete + '" alt="' + esc(F.passHead) + '"><div class="fields" style="padding:14px 10px">' +
+    F.pass.map(function(l, i){ return '<div class="kv">' + esc(l) + '<b>' + (esc(p[i]) || '&nbsp;') + '</b></div>'; }).join('') + '</div>' +
+    '<div class="safe" style="grid-template-columns:1fr"><div class="r"><a class="sticker" href="tel:' + esc(num) + '">' + esc(F.claimsNo) + '</a></div></div></div>' +
+    '<div class="cc" style="padding:6px"><img src="' + X.images.other + '" alt="' + esc(B.otherHead) + '"><div class="other">' + esc(B.other) +
+    '<p style="margin-top:14px"><b>' + esc(B.noticeHead) + '</b><b>' + esc(B.notice) + '</b></p></div></div>' +
+    (navigator.share ? '<button class="btn" id="shr">Send these details to their phone</button>' : '') +
+    '<button class="btn ghost" id="shc" style="width:100%">Back to the card</button></div>';
+  document.body.appendChild(o);
+  if ($('shr')) $('shr').onclick = function(){ navigator.share({ title:F.passHead, text:text }).catch(function(){}); };
+  $('shc').onclick = function(){ o.remove(); };
+}
+
+/* ======================= start ======================= */
+if (!TOKEN) stop('This link isn\'t complete', 'Please open the whole link the office sent you.');
+else api('info').then(function(r){
+  if (r.status !== 'ok') { stop(r.title || 'Sorry', r.message || 'Please try again later.', r.status === 'done'); return; }
+  X = r;
+  var co = document.querySelector('header .co span');
+  if (co) co.textContent = '· ' + (r.form === 'handbook' ? 'Driver handbook' : r.form === 'medical' ? 'Medical questionnaire' : 'Claims card');
+  if (r.form === 'handbook') handbook(r); else if (r.form === 'medical') medical(r); else claims(r);
+}, function(e){ stop('Couldn\'t load', e.message); });
+</script>
+</body>
+</html>

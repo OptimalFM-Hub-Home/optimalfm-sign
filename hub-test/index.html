@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-12-09T19:26:50.794Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-12-10T18:57:13.978Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hub TEST">
 <meta name="theme-color" content="#8a5a00">
-<script>window.HUB_BUILD = '18bc3e2bc69c';</script>
+<script>window.HUB_BUILD = '3f8c60276e57';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4978,6 +4978,203 @@ function tbtJobSign(jobId, id, fromCrew){
     }, back);
   });
 }
+</script>
+
+<style>
+  .dv-st{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:#f2f3f5;color:var(--muted);white-space:nowrap}
+  .dv-st.Sent,.dv-st.Opened,.dv-st.Not{background:var(--navy-soft);color:var(--navy)}
+  .dv-st.Signed,.dv-st.Ready{background:var(--teal-soft);color:var(--teal-dark)}
+  .dv-st.Link,.dv-st.Cancelled{background:#fdecea;color:#9B1C14}
+  .dvl .row{cursor:pointer}
+  .dv-forms label{display:flex;gap:8px;align-items:center;font-size:14px;padding:5px 0}
+  .dv-form{border-top:1px solid var(--line,#e1e4ea);padding:12px 0}
+  .dv-form:first-child{border-top:0;padding-top:0}
+  .dv-form h4{margin:0 0 6px;font-size:15px}
+</style>
+
+<script>
+/* ================= DRIVERS (Drivers › Driver forms, Claims reports – Staff Admins) ================= */
+var DV = { data:null, error:'', loading:false, q:'', open:'' };
+var DV_ICONS = {
+  forms:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 17h14l-1.5-6.5A2 2 0 0 0 15.6 9H8.4a2 2 0 0 0-1.9 1.5z"/><circle cx="8" cy="17.5" r="1.8"/><circle cx="16" cy="17.5" r="1.8"/><path d="M3 13h2M19 13h2"/></svg>',
+  claim:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>'
+};
+(function(){
+  // Section 'drivers' (Settings MODULES; uses the Staff column): for Staff Admins only. With no pages the section isn't shown.
+  NAV.drivers = [];
+  GROUP_ICONS.drivers = DV_ICONS.forms;
+  VIEWS.driversInit = { init: function(){
+    NAV.drivers = roleIn('staff') === 'Admin' ? [
+      { v:'drivers', label:'Driver forms', icon:DV_ICONS.forms, blurb:'Handbook, medical questionnaire and claims card, signed on their phone' },
+      { v:'drvclaims', label:'Claims reports', icon:DV_ICONS.claim, blurb:'Claims cards sent in by drivers after an incident' }] : [];
+  }};
+})();
+
+function dvLoad(msg){
+  DV.loading = true;
+  call('driversData', [], function(x){ DV.data = x; DV.error = ''; DV.loading = false; dvRedraw(); if (msg) toast(msg); },
+    function(e){ DV.error = e.message || String(e); DV.loading = false; dvRedraw(); });
+}
+function dvRedraw(){ if (S.view === 'drivers' || S.view === 'drvclaims') render(); if (DV.open && $('dvDrawer')) dvShow(DV.open); }
+function dvAfter(x, msg){ DV.data = x; render(); if (DV.open) dvShow(DV.open); if (msg) toast(msg); }
+function dvWhen(iso){ return iso ? new Date(iso).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) + ' ' + new Date(iso).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }) : ''; }
+function dvBadge(f){ return f ? '<span class="dv-st ' + esc(f.status.split(' ')[0]) + '">' + esc(f.form === 'claims' && f.status === 'Ready' ? 'Ready' + (f.uses ? ' · used ' + f.uses + '×' : '') : f.status) + '</span>' : '<span class="muted small">–</span>'; }
+function dvPerson(id){ return (DV.data.people.filter(function(p){ return p.id === id; })[0]) || { id:id, name:id, first:'', phone:'', email:'' }; }
+// the latest form of each kind for a person
+function dvLatest(staffId){
+  var o = {};
+  DV.data.list.forEach(function(f){ if (f.staffId === staffId && !o[f.form]) o[f.form] = f; });   // list is newest first
+  return o;
+}
+function dvWa(phone){
+  var n = String(phone || '').replace(/[^\d+]/g, '');
+  if (/^\+/.test(n)) return n.slice(1);
+  if (/^00/.test(n)) return n.slice(2);
+  if (/^0\d{9,10}$/.test(n)) return '44' + n.slice(1);
+  return n;
+}
+function dvMessage(p, forms){
+  var line = { handbook:'Driver handbook (read it and sign at the end): ', medical:'Medical questionnaire: ', claims:'Aviva claims card (keep this link on your phone and use it if you have an incident on the road): ' };
+  return 'Hi ' + (p.first || p.name) + ', please complete your driver forms for ' + S.org + '. You can do them on your phone.\n\n' +
+    forms.map(function(f){ return line[f.form] + f.link; }).join('\n\n') + '\n\nThese links are just for you.';
+}
+
+/* ---------- Driver forms: one row per person ---------- */
+VIEWS.drivers = {
+  enter: function(){ dvLoad(); },
+  render: function(){
+    var head = '<h1>Driver forms</h1><p class="sub">Send a driver the handbook to read and sign, the medical questionnaire and their Aviva claims card. They fill them in on their phone or at home.</p>';
+    if (roleIn('staff') !== 'Admin') return head + '<div class="card empty">Only Staff Admins can see driver forms.</div>';
+    if (DV.error) return head + '<div class="warn">' + esc(DV.error) + '</div>';
+    var x = DV.data;
+    if (!x) return head + '<div class="card empty">Loading…</div>';
+    var ids = [];
+    x.list.forEach(function(f){ if (ids.indexOf(f.staffId) < 0) ids.push(f.staffId); });
+    var q = DV.q.toLowerCase();
+    var rows = ids.map(function(id){ return { p:dvPerson(id), f:dvLatest(id) }; })
+      .filter(function(r){ return !q || r.p.name.toLowerCase().indexOf(q) > -1; });
+    return head + (x.pageReady ? '' : '<div class="notice">The driver page link isn\'t set yet (SETTINGS.DRIVERS.PAGE_URL).</div>') +
+      '<div class="btns" style="margin-bottom:14px"><button class="btn teal" onclick="dvNew()">+ Send driver forms</button></div>' +
+      '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="dvq" placeholder="Search name…" value="' + esc(DV.q) + '"></div><span class="count">' + rows.length + '</span></div>' +
+      (rows.length ? '<table class="dir dvl"><thead><tr><th>Name</th>' + x.forms.map(function(f){ return '<th class="hm">' + esc(f.title) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        rows.map(function(r){
+          return '<tr class="row" onclick="dvShow(\'' + esc(r.p.id) + '\')"><td><div class="nm">' + esc(r.p.name) + '</div><div class="rl">' + esc(r.p.id) + '</div>' +
+            '</td>' +
+            x.forms.map(function(f){ return '<td class="hm">' + dvBadge(r.f[f.id]) + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table>'
+        : '<div class="card empty">' + (x.list.length ? 'Nobody found.' : 'No driver forms sent yet. Use <b>+ Send driver forms</b>.') + '</div>');
+  },
+  bind: function(){
+    if (!$('dvq')) return;
+    $('dvq').addEventListener('input', function(e){ DV.q = e.target.value; var p = e.target.selectionStart; render(); var i = $('dvq'); i.focus(); i.setSelectionRange(p, p); });
+  }
+};
+
+/* ---------- send forms to someone ---------- */
+function dvNew(){
+  var x = DV.data;
+  openStaffDrawer(staffHead('Send driver forms', 'They get a personal link for each form') + '<div class="db">' +
+    '<div class="field"><label>Who</label><input type="text" id="dv_who" list="dvpeople" placeholder="Start typing a name…" autocomplete="off">' +
+    '<datalist id="dvpeople">' + x.people.map(function(p){ return '<option value="' + esc(p.name + ' – ' + p.id) + '">'; }).join('') + '</datalist></div>' +
+    '<h3 style="margin:16px 0 6px">Forms</h3><div class="dv-forms">' +
+    x.forms.map(function(f){ return '<label><input type="checkbox" data-dvf="' + f.id + '" checked> ' + esc(f.title) + '</label>'; }).join('') + '</div>' +
+    '<p class="small muted">The handbook and medical links work for ' + x.linkDays + ' days. The claims card link doesn\'t expire: they keep it on their phone. ' +
+    'Signed PDFs go in their employee file, and the office is emailed when one is done.</p>' +
+    '<div class="error hide" id="dverr"></div></div>' +
+    '<div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="dvgo">Make the links</button></div>');
+  setTimeout(function(){ if ($('dv_who')) $('dv_who').focus(); }, 300);
+  $('dvgo').onclick = function(){
+    var v = $('dv_who').value, m = v.match(/–\s*(\S+)\s*$/), er = $('dverr');
+    var p = m && x.people.filter(function(pp){ return pp.id === m[1]; })[0];
+    if (!p) { var hit = x.people.filter(function(pp){ return pp.name.toLowerCase() === v.trim().toLowerCase(); }); p = hit.length === 1 ? hit[0] : null; }
+    if (!p) { er.textContent = 'Choose someone from the list.'; er.classList.remove('hide'); return; }
+    var forms = Array.prototype.filter.call(document.querySelectorAll('[data-dvf]'), function(c){ return c.checked; }).map(function(c){ return c.getAttribute('data-dvf'); });
+    staffBusy('dvgo', 'Making the links…');
+    call('driversSend', [p.id, forms], function(r){ DV.data = r; render(); dvShow(r.staffId); toast('Links made. Now send them'); },
+      function(e){ staffBusy('dvgo'); er.textContent = e.message; er.classList.remove('hide'); });
+  };
+}
+
+/* ---------- one person ---------- */
+function dvShow(staffId){
+  if (!DV.data) return;
+  DV.open = staffId;
+  var p = dvPerson(staffId);
+  var mine = DV.data.list.filter(function(f){ return f.staffId === staffId; });
+  var open = mine.filter(function(f){ return f.link; });
+  var openNow = {}; open.forEach(function(f){ if (!openNow[f.form]) openNow[f.form] = f; });
+  var send = DV.data.forms.map(function(f){ return openNow[f.id]; }).filter(Boolean);
+  var h = staffHead(p.name, p.id + (p.phone ? ' · ' + p.phone : '')) + '<div class="db" id="dvDrawer">';
+  if (send.length) {
+    var wa = dvWa(p.phone), ids = send.map(function(f){ return f.id; });
+    h += '<div class="card" style="margin-bottom:14px"><h3>Send the links</h3><p class="small muted" style="margin:0 0 8px">' + esc(send.map(function(f){ return f.title; }).join(', ')) + '</p><div class="btns">' +
+      (wa ? '<a class="btn wa xs" target="_blank" rel="noopener" href="https://wa.me/' + esc(wa) + '?text=' + encodeURIComponent(dvMessage(p, send)) + '" onclick="dvSent(' + esc(JSON.stringify(ids)) + ')">WhatsApp</a>' : '') +
+      (p.email ? '<button class="btn ghost xs" id="dvmail" onclick="dvEmail(\'' + esc(staffId) + '\')">Email</button>' : '') +
+      '<button class="btn ghost xs" onclick="dvCopy(\'' + esc(staffId) + '\')">Copy message</button></div>' +
+      (!wa && !p.email ? '<p class="small muted" style="margin:8px 0 0">There\'s no mobile or email on their Staff profile: copy the message and send it another way.</p>' : '') + '</div>';
+  }
+  h += '<div class="card">' + DV.data.forms.map(function(def){
+    var fs = mine.filter(function(f){ return f.form === def.id; });
+    if (!fs.length) return '<div class="dv-form"><h4>' + esc(def.title) + '</h4><span class="small muted">Not sent.</span></div>';
+    return '<div class="dv-form"><h4>' + esc(def.title) + '</h4>' + fs.map(function(f){
+      var bits = [f.sentAt ? 'sent ' + dvWhen(f.sentAt) : 'made ' + dvWhen(f.createdAt), f.openedAt ? 'opened ' + dvWhen(f.openedAt) : '',
+        f.form === 'claims' ? (f.uses ? 'used ' + f.uses + '×, last ' + dvWhen(f.lastUsed) : '') : (f.doneAt ? 'signed ' + dvWhen(f.doneAt) : '')].filter(Boolean);
+      return '<div style="margin-bottom:8px">' + dvBadge(f) + ' <span class="small muted">' + esc(f.id) + ' · ' + esc(bits.join(' · ')) + '</span><div class="btns" style="margin-top:6px">' +
+        (f.pdf && f.form !== 'claims' ? '<button class="btn teal xs" onclick="dvPdf(\'' + esc(f.id) + '\',\'' + esc(p.name + ' – ' + f.title) + '\')">View signed PDF</button>' : '') +
+        (f.form === 'claims' && f.uses ? '<button class="btn ghost xs" onclick="closeStaffDrawer();DV.q=\'' + esc(p.name).replace(/'/g, '') + '\';go(\'drvclaims\')">Claims reports</button>' : '') +
+        (f.link ? '<button class="link small" onclick="dvCancel(\'' + esc(f.id) + '\')">Cancel link</button>' : '') + '</div></div>';
+    }).join('') + '</div>';
+  }).join('') + '</div>';
+  h += '</div><div class="df"><button class="btn ghost" style="margin-right:auto" onclick="dvAgain(\'' + esc(staffId) + '\')">Send another form</button><button class="btn" onclick="closeStaffDrawer()">Close</button></div>';
+  openStaffDrawer(h);
+}
+function dvAgain(staffId){
+  var p = dvPerson(staffId);
+  dvNew();
+  $('dv_who').value = p.name + ' – ' + p.id;
+}
+function dvSent(ids){ call('driversSent', [ids], function(x){ dvAfter(x); }); }
+function dvEmail(staffId){ staffBusy('dvmail', 'Sending…'); call('driversEmail', [staffId], function(x){ dvAfter(x, 'Links emailed'); }, function(){ staffBusy('dvmail'); }); }
+function dvCopy(staffId){
+  var p = dvPerson(staffId), send = [], seen = {};
+  DV.data.list.forEach(function(f){ if (f.staffId === staffId && f.link && !seen[f.form]) { seen[f.form] = 1; send.push(f); } });
+  send.sort(function(a, b){ return ['handbook', 'medical', 'claims'].indexOf(a.form) - ['handbook', 'medical', 'claims'].indexOf(b.form); });
+  var t = dvMessage(p, send), ids = send.map(function(f){ return f.id; });
+  var done = function(){ toast('Message with the links copied'); dvSent(ids); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function(){ prompt('Copy this message:', t); dvSent(ids); });
+  else { prompt('Copy this message:', t); dvSent(ids); }
+}
+function dvCancel(id){
+  if (!confirm('Cancel this link? It will stop working.')) return;
+  call('driversCancel', [id], function(x){ dvAfter(x, 'Cancelled'); });
+}
+function dvPdf(id, title){ viewPdf(id, title, function(ok, fail){ call('driversFile', [id], ok, fail); }); }
+
+/* ---------- Claims reports ---------- */
+VIEWS.drvclaims = {
+  enter: function(){ dvLoad(); },
+  render: function(){
+    var head = '<h1>Claims reports</h1><p class="sub">Aviva claims cards filled in by drivers at the roadside. Each one is emailed to the office as a PDF, with any photos in its folder.</p>';
+    if (roleIn('staff') !== 'Admin') return head + '<div class="card empty">Only Staff Admins can see claims reports.</div>';
+    if (DV.error) return head + '<div class="warn">' + esc(DV.error) + '</div>';
+    var x = DV.data;
+    if (!x) return head + '<div class="card empty">Loading…</div>';
+    var q = DV.q.toLowerCase();
+    var list = x.claims.filter(function(c){ return !q || (c.driver + ' ' + c.otherParty + ' ' + c.otherReg + ' ' + c.id).toLowerCase().indexOf(q) > -1; });
+    return head + '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="dvcq" placeholder="Search driver, other party, registration…" value="' + esc(DV.q) + '"></div><span class="count">' + list.length + '</span></div>' +
+      (list.length ? '<table class="dir"><thead><tr><th>When</th><th>Driver</th><th class="hm">Other party</th><th class="hm">Their registration</th><th></th></tr></thead><tbody>' +
+        list.map(function(c){
+          return '<tr><td><div class="nm">' + esc(dvWhen(c.at)) + '</div><div class="rl">' + esc(c.id) + '</div></td><td>' + esc(c.driver) + '</td><td class="hm">' + esc(c.otherParty) + '</td><td class="hm">' + esc(c.otherReg) + '</td>' +
+            '<td style="white-space:nowrap"><button class="btn teal xs" onclick="dvPdf(\'' + esc(c.id) + '\',\'' + esc('Claims report ' + c.id) + '\')">PDF</button>' +
+            (c.folder ? ' <a class="btn ghost xs" target="_blank" rel="noopener" href="' + esc(c.folder) + '">Photos (' + c.photos + ')</a>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table>'
+        : '<div class="card empty">' + (x.claims.length ? 'Nothing found.' : 'No claims reports yet.') + '</div>');
+  },
+  bind: function(){
+    if (!$('dvcq')) return;
+    $('dvcq').addEventListener('input', function(e){ DV.q = e.target.value; var p = e.target.selectionStart; render(); var i = $('dvcq'); i.focus(); i.setSelectionRange(p, p); });
+  }
+};
 </script>
 
 <style>
