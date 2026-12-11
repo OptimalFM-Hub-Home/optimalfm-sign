@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-12-10T18:57:13.723Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2026-12-11T19:24:26.642Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OptimalFM Hub">
 <meta name="theme-color" content="#313F7A">
-<script>window.HUB_BUILD = '7fd4a3f439bb';</script>
+<script>window.HUB_BUILD = 'e9442a43d823';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4465,6 +4465,209 @@ function plFromProfile(id){
 }
 
 /* (preview data removed by pages/build.js) */
+</script>
+
+<style>
+  .wk-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+  .wk-top .wk-title{font-weight:700;color:var(--navy);font-size:16px;margin:0 6px}
+  .wk-seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-left:auto}
+  .wk-seg button{font:inherit;font-size:13px;border:0;background:#fff;padding:7px 12px;cursor:pointer;color:var(--navy)}
+  .wk-seg button.on{background:var(--navy);color:#fff}
+  .wk-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+  table.wk{border-collapse:collapse;width:100%;font-size:13px;min-width:760px}
+  table.wk th,table.wk td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:6px 7px;vertical-align:top;text-align:left}
+  table.wk th{background:#f6f7f9;font-size:12px;color:var(--muted);font-weight:600;position:sticky;top:0}
+  table.wk th.today{background:var(--teal-soft);color:var(--teal-dark)}
+  table.wk td.job{min-width:170px;max-width:230px;font-weight:600;color:#1d2433}
+  table.wk td.job .nt{display:block;font-weight:400;font-size:11px;color:var(--muted)}
+  table.wk tr.grp td{background:var(--navy-soft);color:var(--navy);font-weight:700;font-size:12px;letter-spacing:.02em}
+  table.wk td.d{min-width:110px}
+  table.wk td.d.ed{cursor:pointer}
+  table.wk td.d.ed:hover{background:#fafbe8}
+  table.wk td.d.today{background:#f4fbfa}
+  .wk-n{display:inline-block;background:var(--navy-soft);color:var(--navy);border-radius:8px;padding:1px 7px;margin:1px 2px 1px 0;font-size:12px;white-space:nowrap}
+  .wk-n.un{background:#f2f3f5;color:#555;border:1px dashed #c5cad3}
+  .wk-n.off{background:#fde8e7;color:#9B1C14}
+  .wk-x{color:#b0b6c0}
+  .wk-hub{display:inline-block;font-size:10px;font-weight:700;background:var(--teal-soft);color:var(--teal-dark);border-radius:6px;padding:1px 6px;margin-left:4px}
+  .wk-cell{font-size:12px;line-height:1.3}
+  .wk-cell .j{display:block;background:var(--navy-soft);color:var(--navy);border-radius:7px;padding:2px 6px;margin:1px 0}
+  .wk-cell .j.two{background:#fff3cd;color:#7a5600}
+  .wk-cell .j.tr{background:#ece6f7;color:#4b2d83}
+  .wk-cell .off{display:block;background:#fde8e7;color:#9B1C14;border-radius:7px;padding:2px 6px;margin:1px 0}
+  .wk-cell .none{color:#c3c8d0}
+  .wk-ed .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+  .wk-ed .chip{display:inline-flex;align-items:center;gap:6px;background:var(--navy-soft);color:var(--navy);border-radius:999px;padding:5px 6px 5px 12px;font-size:14px}
+  .wk-ed .chip button{border:0;background:#fff;color:#9B1C14;border-radius:50%;width:22px;height:22px;cursor:pointer;font-weight:700;line-height:1}
+  .wk-ed .days{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .wk-ed .days label{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:13px;cursor:pointer}
+  .wk-legend{font-size:12px;color:var(--muted);margin:8px 2px}
+  .wk-legend span{margin-right:12px}
+</style>
+
+<script>
+/* ================= WEEK PLANNER: the Division Planner's week (Jobs › Week planner) ================= */
+var WK = { data:null, error:'', loading:false, monday:'', show:'jobs', all:false, cell:null };
+ICONS.week = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 9v12M13 9v12M18 9v12"/></svg>';
+
+(function(){
+  var was = VIEWS.plannerInit && VIEWS.plannerInit.init;
+  VIEWS.plannerInit = { init: function(d){
+    if (was) was(d);
+    if (!NAV.planner || roleIn('planner') === 'None') return;
+    NAV.planner.splice(1, 0, { v:'week', label:'Week planner', icon:ICONS.week, blurb:'Where everyone is this week, from the Division Planner' });
+  }};
+})();
+
+var WK_DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+function wkIsoAdd(iso, n){ var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function wkHead(iso, i){ var d = new Date(iso + 'T12:00:00'); return WK_DAY[i] + ' ' + d.getDate() + ' ' + d.toLocaleDateString('en-GB', { month:'short' }); }
+function wkLoad(monday){
+  WK.loading = true; WK.error = '';
+  if (S.view === 'week') render();
+  call('plannerWeek', [monday || ''], function(x){ WK.data = x; WK.monday = x.monday; WK.loading = false; if (S.view === 'week') render(); },
+    function(e){ WK.error = e.message || String(e); WK.loading = false; if (S.view === 'week') render(); });
+}
+function wkGo(n){ wkLoad(n ? wkIsoAdd(WK.monday, 7 * n) : ''); }
+// weekdays always; Saturday / Sunday only when something is planned on them
+function wkCols(){
+  var x = WK.data, cols = [];
+  x.days.forEach(function(iso, i){
+    if (i < 5) { cols.push(i); return; }
+    if (x.rows.some(function(r){ return r.cells[i].names.length; })) cols.push(i);
+  });
+  return cols;
+}
+function wkPerson(id){ return WK.data.people.filter(function(p){ return p.id === id; })[0]; }
+function wkOffOn(id, iso){ var o = WK.data.off[id]; return o ? o[iso] || '' : ''; }
+
+VIEWS.week = {
+  enter: function(){ wkLoad(WK.monday); },
+  render: function(){
+    var head = '<h1>Week planner</h1><p class="sub">Where everyone is, straight from the Division Planner.' + (WK.data && WK.data.admin ? ' Click a day to add or take off names: the planner sheet changes too.' : '') + '</p>';
+    if (WK.error) return head + '<div class="warn">' + esc(WK.error) + '</div><button class="btn" onclick="wkGo(0)">Try again</button>';
+    var x = WK.data;
+    if (!x) return head + '<div class="card empty">Loading the planner…</div>';
+    var title = 'Week of ' + new Date(x.monday + 'T12:00:00').toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'long', year:'numeric' });
+    var top = '<div class="wk-top"><button class="btn ghost xs" onclick="wkGo(-1)" aria-label="Previous week">‹</button><span class="wk-title">' + esc(title) + '</span>' +
+      '<button class="btn ghost xs" onclick="wkGo(1)" aria-label="Next week">›</button>' +
+      (x.monday !== wkMondayOf(x.today) ? '<button class="link small" onclick="wkGo(0)">This week</button>' : '') +
+      (WK.loading ? '<span class="small muted">Loading…</span>' : '') +
+      '<div class="wk-seg"><button class="' + (WK.show === 'jobs' ? 'on' : '') + '" onclick="WK.show=\'jobs\';render()">By job</button>' +
+      '<button class="' + (WK.show === 'people' ? 'on' : '') + '" onclick="WK.show=\'people\';render()">Where is everyone</button></div>' +
+      (x.sheetLink ? '<a class="btn ghost xs" target="_blank" rel="noopener" href="' + esc(x.sheetLink) + '">Open the sheet</a>' : '') + '</div>';
+    if (!x.found) return head + top + '<div class="card empty">This week isn\'t on the planner yet.</div>';
+    return head + top + (WK.show === 'jobs' ? wkJobs() : wkPeople());
+  }
+};
+function wkMondayOf(iso){ var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return wkIsoAdd(d.toISOString().slice(0, 10), 0); }
+
+/* ---------- By job: like the sheet ---------- */
+function wkJobs(){
+  var x = WK.data, cols = wkCols(), h = '', grp = -1;
+  h += '<div class="wk-wrap"><table class="wk"><thead><tr><th>Job</th>' + cols.map(function(i){ return '<th class="' + (x.days[i] === x.today ? 'today' : '') + '">' + esc(wkHead(x.days[i], i)) + '</th>'; }).join('') + '</tr></thead><tbody>';
+  x.rows.forEach(function(r, ri){
+    if (r.group !== grp) { grp = r.group; h += '<tr class="grp"><td colspan="' + (cols.length + 1) + '">' + esc(x.groups[grp] || '') + '</td></tr>'; }
+    var bg = r.bg && r.bg !== '#ffffff' ? ' style="box-shadow:inset 5px 0 0 ' + esc(r.bg) + '"' : '';
+    h += '<tr><td class="job"' + bg + '>' + esc(r.name) + (r.hubJob ? '<span class="wk-hub" title="A Hub job: change the crew on the job">Hub job</span>' : '') +
+      (r.note ? '<span class="nt">' + esc(r.note) + '</span>' : '') + '</td>' +
+      cols.map(function(i){
+        var c = r.cells[i], ed = x.admin && !r.hubJob && c.a1;
+        return '<td class="d' + (ed ? ' ed' : '') + (c.iso === x.today ? ' today' : '') + '"' + (ed ? ' onclick="wkEdit(' + ri + ',' + i + ')"' : '') + '>' + wkNames(c) + '</td>';
+      }).join('') + '</tr>';
+  });
+  h += '</tbody></table></div>';
+  h += '<div class="wk-legend"><span><span class="wk-n">Name</span> a person</span><span><span class="wk-n un">Name</span> not linked to anyone on Staff yet</span><span><span class="wk-n off">Name</span> on holiday / not available that day</span><span class="wk-x">x</span> = no job that day</div>';
+  return h;
+}
+function wkNames(c){
+  if (!c.names.length) return c.none ? '<span class="wk-x">' + esc(c.text) + '</span>' : '';
+  return c.names.map(function(n){
+    var off = n.id ? wkOffOn(n.id, c.iso) : '', p = n.id ? wkPerson(n.id) : null;
+    return '<span class="wk-n' + (off ? ' off' : (!n.id && !n.ignore ? ' un' : '')) + '" title="' + esc(p ? p.name + (off ? ' – ' + off : '') : (n.ignore ? '' : 'Not linked to anyone on Staff')) + '">' + esc(n.t) + '</span>';
+  }).join('');
+}
+
+/* ---------- Where is everyone ---------- */
+function wkPeople(){
+  var x = WK.data, cols = wkCols(), at = {}, other = {};
+  x.rows.forEach(function(r){
+    r.cells.forEach(function(c){
+      c.names.forEach(function(n){
+        if (n.ignore) return;
+        var key = n.id || ('?' + n.t);
+        if (!n.id) other[key] = n.t;
+        ((at[key] = at[key] || {})[c.iso] = at[key][c.iso] || []).push(r);
+      });
+    });
+  });
+  var list = x.people.filter(function(p){ return WK.all || p.regular || at[p.id] || x.off[p.id]; }).map(function(p){ return { key:p.id, name:p.name, sub:p.planner, id:p.id }; });
+  Object.keys(other).sort().forEach(function(k){ list.push({ key:k, name:other[k], sub:'not linked to Staff', id:'' }); });
+  var placed = {}; cols.forEach(function(i){ placed[i] = 0; });
+  var body = list.map(function(p){
+    return '<tr><td class="job">' + esc(p.name) + (p.sub && p.sub !== p.name ? '<span class="nt">' + esc(p.sub) + '</span>' : '') + '</td>' + cols.map(function(i){
+      var iso = x.days[i], jobs = (at[p.key] || {})[iso] || [], off = p.id ? wkOffOn(p.id, iso) : '';
+      if (jobs.length) placed[i]++;
+      var h = (off ? '<span class="off">' + esc(off) + '</span>' : '') + jobs.map(function(r){
+        return '<span class="j' + (jobs.length > 1 ? ' two' : '') + (r.training ? ' tr' : '') + '">' + (r.training ? 'Training: ' : '') + esc(r.name) + '</span>';
+      }).join('');
+      if (!h && i < 5) h = '<span class="none">Not placed</span>';
+      return '<td class="d' + (iso === x.today ? ' today' : '') + '"><div class="wk-cell">' + h + '</div></td>';
+    }).join('') + '</tr>';
+  }).join('');
+  return '<div class="wk-wrap"><table class="wk"><thead><tr><th>Person</th>' + cols.map(function(i){ return '<th class="' + (x.days[i] === x.today ? 'today' : '') + '">' + esc(wkHead(x.days[i], i)) + '</th>'; }).join('') + '</tr></thead>' +
+    '<tbody>' + body + '<tr><td class="job">On a job</td>' + cols.map(function(i){ return '<td class="d"><b>' + placed[i] + '</b></td>'; }).join('') + '</tr></tbody></table></div>' +
+    '<div class="wk-legend"><span><span class="wk-n" style="background:#fff3cd;color:#7a5600">Job</span> on two jobs the same day</span><span><span class="wk-n" style="background:#ece6f7;color:#4b2d83">Training</span> a training day</span>' +
+    '<label style="margin-left:auto"><input type="checkbox"' + (WK.all ? ' checked' : '') + ' onchange="WK.all=this.checked;render()"> Show everyone on Staff</label></div>' +
+    '<p class="small muted">Lists people named on the planner since it was first read, and anyone on a job or off this week. Names in grey aren\'t linked to anyone on Staff yet: link them under From the planner, or set "Name on planner" on their profile.</p>';
+}
+
+/* ---------- editing one day (Planner Admins) ---------- */
+function wkEdit(ri, di){
+  var x = WK.data, r = x.rows[ri], c = r.cells[di];
+  WK.cell = { ri: ri, di: di, job: r.name, row: r.row };
+  var opts = x.people.map(function(p){ return '<option value="' + esc(p.planner) + '">' + esc(p.name) + '</option>'; }).join('');
+  var days = x.days.map(function(iso, i){
+    if (!r.cells[i].a1) return '';
+    return '<label><input type="checkbox" data-wkd="' + iso + '"' + (i === di ? ' checked' : '') + '> ' + esc(wkHead(iso, i)) + '</label>';
+  }).join('');
+  showModal(esc(r.name) + ' – ' + esc(wkHead(c.iso, di)),
+    '<div class="wk-ed"><div class="small muted">On this day</div><div class="chips">' +
+      (c.names.length ? c.names.map(function(n){ return '<span class="chip">' + esc(n.t) + '<button onclick="wkChange(\'remove\',\'' + plJsSafe(n.t) + '\')" aria-label="Take off">×</button></span>'; }).join('') : '<span class="small muted">' + (c.none ? 'Marked "' + esc(c.text) + '" (no job that day)' : 'Nobody yet') + '</span>') + '</div>' +
+      '<div class="field"><label>Add someone</label><input type="text" id="wkname" list="wkppl" placeholder="Type a name…" autocomplete="off"><datalist id="wkppl">' + opts + '</datalist></div>' +
+      '<div class="small muted" style="margin-top:10px">Days</div><div class="days">' + days + '</div>' +
+      '<div class="error hide" id="wkerr"></div></div>',
+    '<button class="btn ghost" style="margin-right:auto" onclick="wkChange(\'x\')">No job (x)</button>' +
+    (c.text ? '<button class="btn ghost" onclick="wkChange(\'clear\')">Clear day</button>' : '') +
+    '<button class="btn teal" id="wkadd" onclick="wkChange(\'add\')">Add</button>');
+  setTimeout(function(){ if ($('wkname')) $('wkname').focus(); }, 200);
+  $('wkname').addEventListener('keydown', function(e){ if (e.key === 'Enter') wkChange('add'); });
+}
+function plJsSafe(v){ return esc(String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'")); }
+function wkChange(op, name){
+  var c = WK.cell, x = WK.data, er = $('wkerr');
+  var isos = op === 'remove' || op === 'clear' || op === 'x' ? [x.days[c.di]]
+    : Array.prototype.filter.call(document.querySelectorAll('[data-wkd]'), function(b){ return b.checked; }).map(function(b){ return b.getAttribute('data-wkd'); });
+  if (op === 'add') {
+    name = ($('wkname').value || '').trim();
+    if (!name) { er.textContent = 'Type or pick a name.'; er.classList.remove('hide'); return; }
+    if (!isos.length) { er.textContent = 'Tick at least one day.'; er.classList.remove('hide'); return; }
+  }
+  if (op === 'x' && x.rows[c.ri].cells[c.di].names.length && !confirm('Mark this day "x"? The names on it come off.')) return;
+  if ($('wkadd')) { $('wkadd').disabled = true; $('wkadd').textContent = 'Saving…'; }
+  call('plannerWeekEdit', [{ monday: x.monday, row: c.row, job: c.job, isos: isos, op: op, name: name || '' }], function(d){
+    WK.data = d; render();
+    var r = d.rows.filter(function(rr){ return rr.row === c.row; })[0];
+    toast(d.changed ? 'Planner updated' : 'Nothing to change');
+    if (op === 'add' || op === 'remove') {
+      var ri = d.rows.indexOf(r);
+      if (ri > -1) wkEdit(ri, c.di); else closeModal();
+    } else closeModal();
+  }, function(e){
+    if ($('wkadd')) { $('wkadd').disabled = false; $('wkadd').textContent = 'Add'; }
+    if (er) { er.textContent = e.message || String(e); er.classList.remove('hide'); } else toast(e.message || String(e));
+  });
+}
 </script>
 
 <style>
