@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-12-11T19:24:27.129Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-12-11T19:27:15.439Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hub TEST">
 <meta name="theme-color" content="#8a5a00">
-<script>window.HUB_BUILD = '53455e3612f6';</script>
+<script>window.HUB_BUILD = 'fcf5ff613f66';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4480,7 +4480,7 @@ function plFromProfile(id){
   table.wk th.today{background:var(--teal-soft);color:var(--teal-dark)}
   table.wk td.job{min-width:170px;max-width:230px;font-weight:600;color:#1d2433}
   table.wk td.job .nt{display:block;font-weight:400;font-size:11px;color:var(--muted)}
-  table.wk tr.grp td{background:var(--navy-soft);color:var(--navy);font-weight:700;font-size:12px;letter-spacing:.02em}
+  table.wk tr.grp td{background:#f0f2f5;padding:0;height:14px}
   table.wk td.d{min-width:110px}
   table.wk td.d.ed{cursor:pointer}
   table.wk td.d.ed:hover{background:#fafbe8}
@@ -4567,7 +4567,7 @@ function wkJobs(){
   var x = WK.data, cols = wkCols(), h = '', grp = -1;
   h += '<div class="wk-wrap"><table class="wk"><thead><tr><th>Job</th>' + cols.map(function(i){ return '<th class="' + (x.days[i] === x.today ? 'today' : '') + '">' + esc(wkHead(x.days[i], i)) + '</th>'; }).join('') + '</tr></thead><tbody>';
   x.rows.forEach(function(r, ri){
-    if (r.group !== grp) { grp = r.group; h += '<tr class="grp"><td colspan="' + (cols.length + 1) + '">' + esc(x.groups[grp] || '') + '</td></tr>'; }
+    if (r.group !== grp) { if (grp > -1) h += '<tr class="grp"><td colspan="' + (cols.length + 1) + '"></td></tr>'; grp = r.group; }
     var bg = r.bg && r.bg !== '#ffffff' ? ' style="box-shadow:inset 5px 0 0 ' + esc(r.bg) + '"' : '';
     h += '<tr><td class="job"' + bg + '>' + esc(r.name) + (r.hubJob ? '<span class="wk-hub" title="A Hub job: change the crew on the job">Hub job</span>' : '') +
       (r.note ? '<span class="nt">' + esc(r.note) + '</span>' : '') + '</td>' +
