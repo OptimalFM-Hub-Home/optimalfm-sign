@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-12-11T19:27:14.966Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2026-12-12T09:36:26.778Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OptimalFM Hub">
 <meta name="theme-color" content="#313F7A">
-<script>window.HUB_BUILD = '92eb3f04c673';</script>
+<script>window.HUB_BUILD = '72f9803abf8f';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -5193,6 +5193,8 @@ function tbtJobSign(jobId, id, fromCrew){
   .dv-form{border-top:1px solid var(--line,#e1e4ea);padding:12px 0}
   .dv-form:first-child{border-top:0;padding-top:0}
   .dv-form h4{margin:0 0 6px;font-size:15px}
+  h2.dv-sec{font-size:16px;margin:20px 0 2px;color:var(--navy)}
+  .dv-n{display:inline-block;min-width:22px;text-align:center;font-size:12px;background:var(--navy-soft);border-radius:999px;padding:1px 7px;margin-left:4px}
 </style>
 
 <script>
@@ -5226,8 +5228,20 @@ function dvPerson(id){ return (DV.data.people.filter(function(p){ return p.id ==
 // the latest form of each kind for a person
 function dvLatest(staffId){
   var o = {};
-  DV.data.list.forEach(function(f){ if (f.staffId === staffId && !o[f.form]) o[f.form] = f; });   // list is newest first
+  // list is newest first; a cancelled link only shows if there's nothing else of that form
+  DV.data.list.forEach(function(f){ if (f.staffId === staffId && (!o[f.form] || (o[f.form].status === 'Cancelled' && f.status !== 'Cancelled'))) o[f.form] = f; });
   return o;
+}
+// done = every form they've been sent is finished: handbook and medical signed, claims card link sent to them
+function dvDone(f){
+  var any = false, ok = true;
+  Object.keys(f).forEach(function(k){
+    var s = f[k].status;
+    if (s === 'Cancelled') return;
+    any = true;
+    if (k === 'claims' ? s === 'Not sent' : s !== 'Signed') ok = false;
+  });
+  return any && ok;
 }
 function dvWa(phone){
   var n = String(phone || '').replace(/[^\d+]/g, '');
@@ -5255,17 +5269,28 @@ VIEWS.drivers = {
     x.list.forEach(function(f){ if (ids.indexOf(f.staffId) < 0) ids.push(f.staffId); });
     var q = DV.q.toLowerCase();
     var rows = ids.map(function(id){ return { p:dvPerson(id), f:dvLatest(id) }; })
-      .filter(function(r){ return !q || r.p.name.toLowerCase().indexOf(q) > -1; });
+      .filter(function(r){ return !q || r.p.name.toLowerCase().indexOf(q) > -1; })
+      .filter(function(r){ return Object.keys(r.f).some(function(k){ return r.f[k].status !== 'Cancelled'; }); });
+    rows.sort(function(a, b){ return a.p.name.localeCompare(b.p.name); });
+    var todo = rows.filter(function(r){ return !dvDone(r.f); }), done = rows.filter(function(r){ return dvDone(r.f); });
+    var table = function(list){
+      return '<table class="dir dvl"><thead><tr><th>Name</th>' + x.forms.map(function(f){ return '<th class="hm">' + esc(f.title) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        list.map(function(r){
+          return '<tr class="row" onclick="dvShow(\'' + esc(r.p.id) + '\')"><td><div class="nm">' + esc(r.p.name) + '</div><div class="rl">' + esc(r.p.id) + '</div></td>' +
+            x.forms.map(function(f){ return '<td class="hm">' + dvBadge(r.f[f.id]) + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table>';
+    };
+    var section = function(title, sub, list, empty){
+      return '<h2 class="dv-sec">' + esc(title) + ' <span class="dv-n">' + list.length + '</span></h2><p class="small muted" style="margin:0 0 8px">' + sub + '</p>' +
+        (list.length ? table(list) : '<div class="card empty">' + empty + '</div>');
+    };
     return head + (x.pageReady ? '' : '<div class="notice">The driver page link isn\'t set yet (SETTINGS.DRIVERS.PAGE_URL).</div>') +
       '<div class="btns" style="margin-bottom:14px"><button class="btn teal" onclick="dvNew()">+ Send driver forms</button></div>' +
       '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="dvq" placeholder="Search name…" value="' + esc(DV.q) + '"></div><span class="count">' + rows.length + '</span></div>' +
-      (rows.length ? '<table class="dir dvl"><thead><tr><th>Name</th>' + x.forms.map(function(f){ return '<th class="hm">' + esc(f.title) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-        rows.map(function(r){
-          return '<tr class="row" onclick="dvShow(\'' + esc(r.p.id) + '\')"><td><div class="nm">' + esc(r.p.name) + '</div><div class="rl">' + esc(r.p.id) + '</div>' +
-            '</td>' +
-            x.forms.map(function(f){ return '<td class="hm">' + dvBadge(r.f[f.id]) + '</td>'; }).join('') + '</tr>';
-        }).join('') + '</tbody></table>'
-        : '<div class="card empty">' + (x.list.length ? 'Nobody found.' : 'No driver forms sent yet. Use <b>+ Send driver forms</b>.') + '</div>');
+      (!x.list.length ? '<div class="card empty">No driver forms sent yet. Use <b>+ Send driver forms</b>.</div>'
+        : !rows.length ? '<div class="card empty">Nobody found.</div>'
+        : section('Still to sign', 'Something sent to them isn\'t done yet. Click a name to send the link again.', todo, 'Everyone has signed everything sent to them.') +
+          section('All signed', 'Every form sent to them is done.', done, 'Nobody has finished yet.'));
   },
   bind: function(){
     if (!$('dvq')) return;
