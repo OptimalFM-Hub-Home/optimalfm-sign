@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub-test/ on 2026-12-12T12:29:48.785Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub-test/ on 2026-12-14T08:24:20.012Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hub TEST">
 <meta name="theme-color" content="#8a5a00">
-<script>window.HUB_BUILD = '4e6768596f27';</script>
+<script>window.HUB_BUILD = '6489659ee307';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1670,6 +1670,7 @@ var STAFF_ICONS = {
 };
 STAFF_ICONS.cal = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
 NAV.staff = [ { v:'staff', label:'Staff', icon:STAFF_ICONS.people, blurb:'Profiles, roles and tickets' },
+              { v:'management', label:'Management', icon:STAFF_ICONS.people, blurb:'The management team' },
               { v:'holidays', label:'Holidays', icon:STAFF_ICONS.cal, blurb:'Who\'s off, by payroll month' } ];
 
 VIEWS.staffInit = { init: function(){ if (roleIn('staff') && roleIn('staff') !== 'None') staffFetch(); } };
@@ -1683,7 +1684,7 @@ function staffLoad(x){
   ['people','roles','tickets','areas','admin'].forEach(function(k){ if (x[k] !== undefined) T[k] = x[k]; });
   if (x.warning) toast(x.warning);
 }
-function staffRedraw(){ if (['staff','staffp','home','holidays','attendance'].indexOf(S.view) > -1) render(); }
+function staffRedraw(){ if (['staff','management','staffp','home','holidays','attendance'].indexOf(S.view) > -1) render(); }
 function staffFind(id){ for (var i = 0; i < T.people.length; i++) if (T.people[i].id === id) return T.people[i]; return null; }
 function staffInitials(p){ return ((p.knownAs || p.first || '?')[0] + (p.surname || '')[0]).toUpperCase(); }
 function staffShown(p){ return p.knownAs && p.knownAs !== p.first ? p.knownAs + ' ' + p.surname : p.name; }
@@ -1724,15 +1725,17 @@ VIEWS.staffHome = { render: function(){
 VIEWS.staff = {
   render: function(){
     var note = staffNotice();
-    var head = '<h1>Staff</h1><p class="sub">Everyone we employ, what they do and which tickets they hold.</p>';
+    var mg = S.view === 'management';
+    var head = mg ? '<h1>Management</h1><p class="sub">The management team. They\'re not in the Staff list.</p>'
+      : '<h1>Staff</h1><p class="sub">Everyone we employ, what they do and which tickets they hold. Management are under Staff › Management.</p>';
     if (note) return head + note;
     var opt = function(v, label, cur){ return '<option value="' + esc(v) + '"' + (cur === v ? ' selected' : '') + '>' + esc(label) + '</option>'; };
     var areasUsed = T.areas.filter(function(a){ return T.people.some(function(p){ return p.area === a; }); });
     return head +
-      (T.admin ? '<div class="btns" style="margin-bottom:16px"><button class="btn teal" onclick="staffEdit(\'\')">+ Add a person</button>' +
+      (T.admin ? '<div class="btns" style="margin-bottom:16px"><button class="btn teal" onclick="staffEdit(\'\')">+ Add a person</button>' + (mg ? '</div>' :
         '<button class="btn ghost" onclick="staffRolesOpen()">Manage roles</button><button class="btn ghost" id="slink">Link H&amp;S team</button>' +
         (typeof certImportRun === 'function' ? '<button class="btn ghost" id="scimp" onclick="certImportRun()">Import training matrix</button>' : '') +
-        '<button class="btn ghost" id="saddr" onclick="staffImportAddresses()">Import from phone list</button></div>' : '') +
+        '<button class="btn ghost" id="saddr" onclick="staffImportAddresses()">Import from phone list</button></div>') : '') +
       '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="sq" placeholder="Search name, phone, email…" value="' + esc(T.q) + '"></div>' +
       '<select id="sst">' + opt('Active','Active', T.status) + opt('Leaver','Leavers', T.status) + opt('all','Everyone', T.status) + '</select>' +
       (areasUsed.length > 1 ? '<select id="sarea">' + opt('','All areas', T.area) + T.areas.map(function(a){ return opt(a, a, T.area); }).join('') + '</select>' : '') +
@@ -1759,9 +1762,13 @@ VIEWS.staff = {
   }
 };
 
+VIEWS.management = VIEWS.staff;   // same list, only the people ticked as Management
+
 function drawStaffList(){
   var q = T.q.toLowerCase().trim(), qd = q.replace(/\D/g, '');
+  var mg = S.view === 'management';
   var list = T.people.filter(function(p){
+    if (!!p.management !== mg) return false;   // Management are only on their own page
     if (T.status !== 'all' && p.status !== T.status) return false;
     if (T.area && p.area !== T.area) return false;
     if (T.role && p.roles.indexOf(T.role) < 0) return false;
@@ -1795,10 +1802,10 @@ VIEWS.staffp = {
     function kv(k, v){ return '<div class="k">' + esc(k) + '</div><div class="v">' + (v || '<span class="muted">Not given</span>') + '</div>'; }
     var phoneLink = p.phone ? '<a href="tel:' + esc(p.phone.replace(/[^\d+]/g, '')) + '">' + esc(p.phone) + '</a>' : '';
     var mailLink = p.email ? '<a href="mailto:' + esc(p.email) + '">' + esc(p.email) + '</a>' : '';
-    var head = '<a class="link sback" href="#" onclick="go(\'staff\');return false">&larr; Staff</a>' +
+    var head = (p.management ? '<a class="link sback" href="#" onclick="go(\'management\');return false">&larr; Management</a>' : '<a class="link sback" href="#" onclick="go(\'staff\');return false">&larr; Staff</a>') +
       '<div class="card" style="margin-bottom:16px"><div class="shead"><div class="av">' + esc(staffInitials(p)) + '</div>' +
       '<div style="flex:1;min-width:200px"><h1>' + esc(staffShown(p)) + '</h1><div class="muted">' +
-      esc([p.knownAs && p.knownAs !== p.first ? p.name : '', p.id, p.area].filter(Boolean).join(' · ')) + '</div>' +
+      esc([p.knownAs && p.knownAs !== p.first ? p.name : '', p.id, p.area, p.management ? 'Management' : ''].filter(Boolean).join(' · ')) + '</div>' +
       '<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
       (p.status === 'Leaver' ? '<span class="badge b-Leaver">Leaver' + (p.leave ? ' since ' + esc(staffDay(p.leave)) : '') + '</span>' : '<span class="badge b-Signed">Active</span>') +
       (p.start ? '<span class="small muted">Started ' + esc(staffDay(p.start)) + ' (' + esc(staffService(p.start)) + ')</span>' : '') + '</div></div>' +
@@ -1862,7 +1869,7 @@ function staffAge(iso){
 }
 function staffEdit(id){
   var p = id ? staffFind(id) : null;
-  var f = p ? JSON.parse(JSON.stringify(p)) : { first:'', surname:'', knownAs:'', phone:'', email:'', start:'', area:'North', roles:['Operative'], tickets:[], notes:'', holidayName:'', plannerName:'', address:'', department:'' };
+  var f = p ? JSON.parse(JSON.stringify(p)) : { first:'', surname:'', knownAs:'', phone:'', email:'', start:'', area:'North', roles:['Operative'], tickets:[], notes:'', holidayName:'', plannerName:'', address:'', department:'', management: S.view === 'management' };
   STAFF_PRIVATE_KEYS.forEach(function(k){ if (f[k] === undefined) f[k] = ''; });
   T.form = { id: id || '', f: f };
   function field(label, key, type, ph){ return '<div class="field"><label>' + label + '</label><input type="' + (type || 'text') + '" id="sf_' + key + '" value="' + esc(f[key]) + '" placeholder="' + esc(ph || '') + '"></div>'; }
@@ -1874,6 +1881,7 @@ function staffEdit(id){
     '<div class="sgrid">' + field('Mobile', 'phone', 'text', '07…') + field('Email', 'email', 'email') + '</div>' +
     '<div class="sgrid">' + field('Start date', 'start', 'date') + field('Name on the holiday sheet', 'holidayName', 'text', 'Filled in automatically when it matches') + '</div>' +
     '<div class="sgrid">' + field('Name on planner', 'plannerName', 'text', 'e.g. Big Jim, James L. Blank = worked out for you') + field('Department', 'department', 'text', 'e.g. Operations') + '</div>' +
+    '<div class="field"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="sf_management"' + (f.management ? ' checked' : '') + '> Management</label><div class="small muted">Ticked: listed under Staff › Management instead of the Staff list.</div></div>' +
     '<h4 style="margin:18px 0 8px">Personal details <span class="small muted" style="font-weight:400">(Staff Admins only)</span></h4>' +
     field('Home / pickup address', 'address', 'text', 'e.g. 12 Example Street, Clydebank G81 1AA') +
     '<div class="sgrid">' + field('Date of birth', 'dob', 'date') + field('NI number', 'ni', 'text', 'e.g. QQ123456C') + '</div>' +
@@ -1893,9 +1901,9 @@ function staffSaveForm(){
   var f = { first:$('sf_first').value.trim(), surname:$('sf_surname').value.trim(), knownAs:$('sf_knownAs').value.trim(),
             phone:$('sf_phone').value.trim(), email:$('sf_email').value.trim(), start:$('sf_start').value, area:$('sf_area').value,
             notes:$('sf_notes').value, holidayName:$('sf_holidayName').value.trim(), plannerName:$('sf_plannerName').value.trim(),
-            department:$('sf_department').value.trim(), roles:[], tickets:[] };
+            department:$('sf_department').value.trim(), management:$('sf_management').checked, roles:[], tickets:[] };
   STAFF_PRIVATE_KEYS.forEach(function(k){ f[k] = $('sf_' + k).value.trim(); });
-  Array.prototype.forEach.call(document.querySelectorAll('#sdrawer input[type=checkbox]:checked'), function(cb){ f[cb.getAttribute('data-k')].push(cb.value); });
+  Array.prototype.forEach.call(document.querySelectorAll('#sdrawer input[type=checkbox][data-k]:checked'), function(cb){ f[cb.getAttribute('data-k')].push(cb.value); });
   var err = $('serr');
   if (!f.first || !f.surname) { err.textContent = 'Enter a first name and a surname.'; err.classList.remove('hide'); return; }
   if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) { err.textContent = 'That email address doesn\'t look right.'; err.classList.remove('hide'); return; }
@@ -6070,20 +6078,16 @@ function hpReelStart(){
 
 <script>
 /* ================= THE HUB'S VERSION and "What's new" =================
- * number: the live version these changes go out as (shown in the menu as "Hub v68").
+ * number: the live version these changes go out as (shown in the menu as "Hub v69").
  * news:   shown once to each person the first time they open this version (LiveUpdates hubWhatsNew),
  *         and any time from the menu. Plain words, a few lines. Update both with every release.
  * The same file is copied to the TEST Hub, which shows "(TEST)" after the number. */
 var HUB_VERSION = {
-  number: 68,
-  date: '2026-12-12',
+  number: 69,
+  date: '2026-12-14',
   news: [
-    '<b>Refresh button</b> (top right): always loads the newest version of the Hub, and keeps you on the same page.',
-    '<b>Update banner</b>: when a new version is ready, a green bar at the top says so. Tap <b>Update now</b>.',
-    '<b>Admin › Still to sign</b>: every signing link not done yet (driver forms, PPE, toolbox talks, start packs and RAMS), with email and WhatsApp reminders.',
-    '<b>Automatic reminders</b> for unsigned driver forms: reminder emails 3 and 7 days after the link is sent and 2 days before it stops working, plus a Monday summary of everything still to sign.',
-    '<b>Admin › Hub admin</b> (Hub owner): add and change Hub users, and choose who gets the Hub\'s emails.',
-    'The Hub\'s version number is now shown at the bottom of the menu. Tap it to see this list again.'
+    '<b>Staff › Management</b>: the management team now has its own page under Staff, and isn\'t in the Staff list.',
+    'To move someone, open their profile, press <b>Edit</b> and tick or untick <b>Management</b>.'
   ]
 };
 </script>
