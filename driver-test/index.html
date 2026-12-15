@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#313F7A">
 <title>OptimalFM TEST – Driver forms</title>
 <!-- Built by pages/build.js from pages/driver.html. Do not edit here.
-     A driver's handbook / medical questionnaire / Aviva claims card: talks to the Hub's driver API (Drivers.gs).
+     A driver's handbook / medical questionnaire / Aviva claims card / vehicle check / guide: talks to the Hub's driver API (Drivers.gs).
      It holds no data or wording itself: everything comes from the Hub with the personal link. -->
 <style>
   :root{--navy:#313F7A;--navy-soft:#e9ecf6;--teal:#1A9C8F;--teal-soft:#e3f4f2;--line:#e1e4ea;--muted:#667085;--text:#1d2433;--bad:#B42318;
@@ -110,7 +110,36 @@
   .show .in{max-width:560px;margin:0 auto}
   .show .kv{font-size:17px;margin:0 0 10px}
   .show .kv b{display:block;font-family:"Courier New",monospace;font-size:20px;color:#0b2a8a}
+  /* ---------- guides (the original pages, as pictures) ---------- */
+  .gpages{display:flex;flex-direction:column;gap:12px;margin:12px 0}
+  .gpage{background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden;position:relative;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .gpage img{display:block;width:100%;height:auto;cursor:zoom-in}
+  .gpage .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
+  .gpage .pn{position:absolute;right:8px;bottom:6px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;border-radius:999px;padding:1px 8px}
+  .zoom{position:fixed;inset:0;background:#111;z-index:30;overflow:auto;-webkit-overflow-scrolling:touch}
+  .zoom img{display:block;width:200%;max-width:none;height:auto}
+  .zoom button{position:fixed;top:10px;right:10px;z-index:31;font:inherit;font-weight:700;border:0;border-radius:999px;padding:8px 14px;background:#fff;color:#111}
+
+  /* ---------- vehicle inspection / defect report (laid out like the paper form) ---------- */
+  .vc{background:#fff;border-radius:6px;padding:16px 16px 18px;box-shadow:0 1px 4px rgba(0,0,0,.12);margin:10px 0 16px;font-family:Arial,Helvetica,sans-serif;color:#111}
+  .vc .logo{height:50px;width:auto;display:block}
+  .vc .ttl{text-align:center;font-weight:700;font-size:18px;text-decoration:underline;margin:14px 0 16px}
+  .vc .fr{display:grid;grid-template-columns:42% 1fr;align-items:end;gap:10px;margin:0 0 12px}
+  .vc .fr span,.vc .cr span{font-weight:700;font-size:14px}
+  .vc input.u{font:inherit;font-family:"Courier New",monospace;font-weight:700;font-size:16px;color:#0b2a8a;border:0;border-bottom:1.3px solid #333;border-radius:0;padding:3px 2px;background:transparent;width:100%;min-width:0}
+  .vc input.u:focus,.vc input.bx:focus,.vc textarea:focus{outline:none;background:#fffbe0}
+  .vc .ch{font-size:17px;margin:18px 0 10px}
+  .vc .cr{display:grid;grid-template-columns:1fr 46% 40px;align-items:center;gap:8px;margin:0 0 8px}
+  .vc input.bx{font:inherit;font-family:"Courier New",monospace;font-weight:700;font-size:15px;color:#0b2a8a;border:1.3px solid #333;border-radius:0;padding:5px 7px;width:100%;min-width:0;background:#fff}
+  .vc .cr.miss input.bx{border-color:var(--bad);background:#fdf3f2}
+  .vc .tk{font:inherit;font-weight:800;border:1.5px solid #cfd4dc;background:#fff;color:var(--teal);border-radius:8px;height:34px;cursor:pointer}
+  .vc .note{font-weight:700;font-size:13.5px;margin:16px 0 4px;line-height:1.4}
+  .vc textarea{font:inherit;font-family:"Courier New",monospace;font-weight:700;font-size:15px;color:#0b2a8a;width:100%;min-height:130px;border:1.3px solid #333;border-radius:0;padding:8px;margin-top:8px;resize:vertical}
+  .vc .sg{font-weight:700;font-size:14px;margin:18px 0 6px}
   @media (max-width:700px){
+    .vc{padding:12px 10px 14px}
+    .vc .fr{grid-template-columns:1fr;gap:2px}
+    .vc .cr{grid-template-columns:1fr 38% 36px}
     main.wide{padding:12px 8px 70px}
     .cc{padding:6px}
     .cc .cols,.cc .safe{grid-template-columns:1fr}
@@ -432,14 +461,150 @@ function showOther(C, num){
   $('shc').onclick = function(){ o.remove(); };
 }
 
+/* ======================= GUIDES (and the insurance schedule) ======================= */
+function guide(x){
+  var G = x.guide, loaded = {}, asked = {}, READ_ALL = false;
+  $('main').className = 'wide';
+  var intro = G.sign
+    ? (x.signedOn ? '<div class="signed">You signed this on ' + esc(x.signedOn) + '. You can read it here at any time.</div>'
+       : '<p class="muted">' + esc(x.name) + ' · please read every page, then sign at the end.</p>')
+    : '<p class="muted">' + esc(x.name) + ' · keep this link on your phone so you can show it whenever you need it.</p>';
+  var pages = '';
+  for (var i = 1; i <= G.pages; i++) {
+    var sz = (G.sizes || [])[i - 1] || [1000, 1414];
+    pages += '<div class="gpage" id="gp' + i + '" data-n="' + i + '" style="aspect-ratio:' + sz[0] + ' / ' + sz[1] + '"><div class="ph">Loading page ' + i + '…</div><span class="pn">' + i + ' / ' + G.pages + '</span></div>';
+  }
+  var sign = G.sign && !x.signedOn
+    ? '<div class="decl" id="decl">' + tickBox('agree', 'I confirm that I have received, read and understood this document.') + SIGN_HTML +
+      '<div class="err" id="err"></div><button class="btn" id="go">Sign and send</button></div>' : '';
+  $('main').innerHTML = '<h1>' + esc(G.title) + '</h1>' + intro + '<p class="small muted">' + esc(G.from) + ' · ' + G.pages + (G.pages === 1 ? ' page' : ' pages') +
+    ' · tap a page to zoom in</p><div class="gpages">' + pages + '</div>' + sign;
+  function want(n){
+    if (n < 1 || n > G.pages || loaded[n] || asked[n]) return;
+    for (var k = n; k < n + G.perCall && k <= G.pages; k++) asked[k] = true;
+    api('pages', { from:n, n:G.perCall }).then(function(r){
+      if (r.status !== 'ok') { for (var k = n; k < n + G.perCall; k++) delete asked[k]; return; }
+      r.pages.forEach(function(pg){
+        loaded[pg.n] = true;
+        var box = $('gp' + pg.n); if (!box) return;
+        box.innerHTML = '<img alt="Page ' + pg.n + '" src="' + pg.src + '"><span class="pn">' + pg.n + ' / ' + G.pages + '</span>';
+        box.querySelector('img').onclick = function(){ zoom(pg.src); };
+      });
+      check();
+    }, function(){ for (var k = n; k < n + G.perCall; k++) delete asked[k]; var b = $('gp' + n); if (b) b.querySelector('.ph') && (b.querySelector('.ph').textContent = 'Couldn\'t load. Scroll to try again.'); });
+  }
+  function check(){
+    var h = window.innerHeight;
+    for (var i = 1; i <= G.pages; i++) {
+      var r = $('gp' + i).getBoundingClientRect();
+      if (r.top < h * 2.2 && r.bottom > -h) want(i);
+    }
+    // pages scrolled past quickly still load, one batch at a time, from the first one missing
+    for (var j = 1; j <= G.pages; j++) if (!loaded[j]) { if ($('gp' + j).getBoundingClientRect().top < h) want(j); break; }
+    var last = $('gp' + G.pages).getBoundingClientRect();
+    var pct = Math.min(1, (window.scrollY + h) / (document.body.scrollHeight || 1));
+    $('bar').style.width = Math.round(pct * 100) + '%';
+    if (loaded[G.pages] && last.top < h - 80) READ_ALL = true;
+  }
+  window.addEventListener('scroll', check, { passive:true });
+  window.addEventListener('resize', check);
+  check();
+  if (!sign) return;
+  bindTick('agree');
+  sigPad();
+  $('go').onclick = function(){
+    $('err').style.display = 'none';
+    if (!READ_ALL) { showErr('Please read to the last page first.'); return; }
+    if (!AGREE) { showErr('Please tick to confirm you have read and understood it.'); return; }
+    if (!SIG.drawn) { showErr('Please sign in the box.'); return; }
+    busy(true, 'Sending…');
+    api('submit', { data:{ read:true, agree:true, signature:$('pad').toDataURL('image/png') } }).then(function(r){
+      if (r.status === 'ok') { window.scrollTo(0, 0); stop('All done, thank you', 'Your signature has been sent to the office. Keep this link: you can read it again at any time.', true); return; }
+      if (r.status !== 'error') { stop(r.title || 'Sorry', r.message || '', r.status === 'done'); return; }
+      busy(false, 'Sign and send'); showErr(r.message);
+    }, function(er){ busy(false, 'Sign and send'); showErr(er.message); });
+  };
+}
+function zoom(src){
+  var o = document.createElement('div');
+  o.className = 'zoom';
+  o.innerHTML = '<button type="button">Close</button><img alt="" src="' + src + '">';
+  document.body.appendChild(o);
+  o.querySelector('button').onclick = function(){ o.remove(); };
+}
+
+/* ======================= VEHICLE INSPECTION / DEFECT REPORT ======================= */
+function vehicle(x){
+  var V = x.doc, nil = V.checks.length - 1;
+  var d = draftLoad() || {};
+  $('main').className = 'wide';
+  var f = function(id, label, val, attrs){ return '<div class="fr"><span>' + esc(label) + '</span><input class="u" id="' + id + '" value="' + esc(val || '') + '"' + (attrs || '') + '></div>'; };
+  $('main').innerHTML = '<h1>Vehicle check</h1><p class="muted small">' + esc(x.name) + ' · fill this in every fortnight and send it to the office. Keep this link on your phone.' +
+    (x.uses ? ' You have sent ' + x.uses + (x.uses === 1 ? ' check' : ' checks') + ' so far.' : '') + '</p>' +
+    '<div class="vc"><img class="logo" src="' + x.images.logo + '" alt="">' +
+    '<div class="ttl">' + esc(V.title) + '</div>' +
+    f('vwe', V.fields[0], d.weDate || x.today, ' type="date"') +
+    f('vname', V.fields[1], d.name || x.name, ' autocomplete="name"') +
+    f('vreg', V.fields[2], d.reg || x.reg, ' autocapitalize="characters" style="text-transform:uppercase"') +
+    f('vodo', V.fields[3], d.odometer || '', ' inputmode="numeric"') +
+    '<div class="ch">' + esc(V.checksHead) + '</div>' +
+    '<div style="display:flex;justify-content:flex-end;margin:-4px 0 8px"><button type="button" class="btn ghost" id="vall" style="margin:0;font-size:14px">✓ Tick every empty box</button></div>' +
+    V.checks.map(function(l, i){
+      var v = (d.checks || [])[i] || '';
+      return '<div class="cr" id="vr' + i + '"><span>' + esc(l) + '</span><input class="bx" id="vc' + i + '" value="' + esc(v) + '" maxlength="120" aria-label="' + esc(l) + '"><button type="button" class="tk" data-i="' + i + '" aria-label="Tick">✓</button></div>';
+    }).join('') +
+    '<div class="note">' + esc(V.note[0]) + '<br>' + esc(V.note[1]) + '</div>' +
+    '<textarea id="vdef" maxlength="3000">' + esc(d.defects || '') + '</textarea>' +
+    '<div class="sg">' + esc(V.signature) + '</div><canvas class="pad" id="pad"></canvas><button type="button" class="btn ghost" id="clr">Clear</button></div>' +
+    '<div class="err" id="err"></div><button class="btn" id="go">Sign and send to the office</button>';
+  sigPad();
+  var save = function(){ draftSave({ weDate:$('vwe').value, name:$('vname').value, reg:$('vreg').value, odometer:$('vodo').value,
+    checks:V.checks.map(function(l, i){ return $('vc' + i).value; }), defects:$('vdef').value }); };
+  Array.prototype.forEach.call(document.querySelectorAll('.vc input, .vc textarea'), function(el){ el.addEventListener('input', save); });
+  Array.prototype.forEach.call(document.querySelectorAll('.vc .tk'), function(b){
+    b.onclick = function(){ var el = $('vc' + b.getAttribute('data-i')); el.value = el.value === '✓' ? '' : '✓'; $('vr' + b.getAttribute('data-i')).classList.remove('miss'); save(); };
+  });
+  // "every empty box" leaves Nil Defect alone: they tick that themselves
+  $('vall').onclick = function(){ for (var i = 0; i < nil; i++) if (!$('vc' + i).value.trim()) { $('vc' + i).value = '✓'; $('vr' + i).classList.remove('miss'); } save(); };
+  $('go').onclick = function(){
+    $('err').style.display = 'none';
+    var checks = V.checks.map(function(l, i){ return $('vc' + i).value.trim(); });
+    if (!$('vwe').value) { showErr('Please enter the W/E date.'); return; }
+    if (!$('vname').value.trim()) { showErr('Please enter your name.'); return; }
+    if (!$('vreg').value.trim()) { showErr('Please enter the vehicle registration.'); return; }
+    if (!$('vodo').value.trim()) { showErr('Please enter the odometer reading.'); return; }
+    var miss = checks.slice(0, nil).map(function(v, i){ return v ? -1 : i; }).filter(function(i){ return i > -1; });
+    miss.forEach(function(i){ $('vr' + i).classList.add('miss'); });
+    if (miss.length) { showErr('Please fill in every check box: tick it, or write what you found.'); $('vr' + miss[0]).scrollIntoView({ block:'center' }); return; }
+    if (!checks[nil] && !$('vdef').value.trim()) { showErr('Please record any defects in the box, or tick Nil Defect.'); return; }
+    if (!SIG.drawn) { showErr('Please sign in the box.'); return; }
+    busy(true, 'Sending…');
+    api('submit', { data:{ weDate:$('vwe').value, name:$('vname').value, reg:$('vreg').value, odometer:$('vodo').value, checks:checks,
+      defects:$('vdef').value, signature:$('pad').toDataURL('image/png') } }).then(function(r){
+      if (r.status === 'ok') {
+        var keep = { reg:$('vreg').value, name:$('vname').value };
+        draftClear(); draftSave(keep);
+        window.scrollTo(0, 0);
+        $('main').className = '';
+        $('main').innerHTML = '<div class="center"><div class="big">✅</div><h1>Sent to the office</h1><p class="muted">Your vehicle check ' + esc(r.ref) + ' has been sent. ' +
+          'Remember: all vehicle defects must also be reported to the Logistics Manager.</p><p class="muted">Keep this link for your next check.</p>' +
+          '<button class="btn" style="max-width:320px" onclick="location.reload()">Fill in another check</button></div>';
+        return;
+      }
+      if (r.status !== 'error') { stop(r.title || 'Sorry', r.message || '', r.status === 'done'); return; }
+      busy(false, 'Sign and send to the office'); showErr(r.message);
+    }, function(er){ busy(false, 'Sign and send to the office'); showErr(er.message); });
+  };
+}
+
 /* ======================= start ======================= */
 if (!TOKEN) stop('This link isn\'t complete', 'Please open the whole link the office sent you.');
 else api('info').then(function(r){
   if (r.status !== 'ok') { stop(r.title || 'Sorry', r.message || 'Please try again later.', r.status === 'done'); return; }
   X = r;
   var co = document.querySelector('header .co span');
-  if (co) co.textContent = '· ' + (r.form === 'handbook' ? 'Driver handbook' : r.form === 'medical' ? 'Medical questionnaire' : 'Claims card');
-  if (r.form === 'handbook') handbook(r); else if (r.form === 'medical') medical(r); else claims(r);
+  if (co) co.textContent = '· ' + (r.form === 'handbook' ? 'Driver handbook' : r.form === 'medical' ? 'Medical questionnaire' : r.form === 'vehicle' ? 'Vehicle check' : r.guide ? (r.guide.sign ? 'Guide' : 'For reference') : 'Claims card');
+  if (r.form === 'handbook') handbook(r); else if (r.form === 'medical') medical(r); else if (r.form === 'vehicle') vehicle(r); else if (r.guide) guide(r); else claims(r);
 }, function(e){ stop('Couldn\'t load', e.message); });
 </script>
 </body>
