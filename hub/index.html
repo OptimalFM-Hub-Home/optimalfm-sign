@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-12-15T19:18:17.579Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2026-12-15T21:20:20.740Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OptimalFM Hub">
 <meta name="theme-color" content="#313F7A">
-<script>window.HUB_BUILD = '60380a8841ca';</script>
+<script>window.HUB_BUILD = 'f5813b4c38e1';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -374,13 +374,20 @@ function serverRun(fn, args, ok, fail){
   // a mistake while showing the answer must say so, not leave the page on "Loading…"
   var shown = function(h){ return function(v){ try { h(v); } catch (e) { if (window.console) console.error(e); toast('Something went wrong showing this page: ' + (e && e.message || e)); } }; };
   ok = shown(ok); fail = shown(fail);
-  if (!HUB_API) { var r = google.script.run.withSuccessHandler(ok).withFailureHandler(fail); r[fn].apply(r, args); return; }
+  var t0 = Date.now();
+  if (!HUB_API) {
+    var r = google.script.run
+      .withSuccessHandler(function(v){ speedNote(fn, Date.now() - t0, null, true); ok(v); })
+      .withFailureHandler(function(e){ speedNote(fn, Date.now() - t0, null, false); fail(e); });
+    r[fn].apply(r, args); return;
+  }
   var tries = 0;
   (function go(){
     fetch(HUB_API, { method:'POST', credentials:'omit', cache:'no-store', redirect:'follow',
       headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ api:'hub', fn:fn, args:args }) })
       .then(function(res){ return res.json(); })
       .then(function(x){
+        speedNote(fn, Date.now() - t0, x && x.ms, !!(x && x.ok));
         if (x && x.ok) { ok(x.result); return; }
         fail(new Error((x && x.error) || 'Something went wrong'));
       }, function(){
@@ -389,6 +396,25 @@ function serverRun(fn, args, ok, fail){
         fail(new Error('Couldn\'t reach the Hub. Check your signal or Wi-Fi and try again.'));
       });
   })();
+}
+
+/* ---------- speed log (Hub admin › Speed) ----------
+ * Each server call's time on this device: total (press to answer) and, where the server says, its own share.
+ * The rest is travel: the trip to Google and back, plus Google starting the script. Last 300 calls, this
+ * device only, kept in this browser. Holds function names and times only: no data, no names. */
+var SPEED = { key:'ofmHubSpeed', list:null };
+function speedList(){
+  if (!SPEED.list) { try { SPEED.list = JSON.parse(localStorage.getItem(SPEED.key) || '[]'); } catch (e) { SPEED.list = []; } }
+  if (!Array.isArray(SPEED.list)) SPEED.list = [];
+  return SPEED.list;
+}
+function speedNote(fn, total, server, ok){
+  try {
+    var l = speedList();
+    l.push([String(fn), Math.round(total), (typeof server === 'number') ? Math.round(server) : -1, Date.now(), ok ? 1 : 0]);
+    if (l.length > 300) SPEED.list = l = l.slice(-300);
+    localStorage.setItem(SPEED.key, JSON.stringify(l));
+  } catch (e) {}
 }
 
 /* ---------- sign-in ----------
@@ -409,9 +435,9 @@ function isSignedOut(e){ return String((e && e.message) || e || '').indexOf('SIG
 
 function boot(){
   if (COMPANY && COMPANY.indexOf('<') < 0) S.org = COMPANY;
-  if (!serverOnline()) { call('hubInit', [], start, failStart); return; }
+  if (!serverOnline()) { call('hubInit', [{ lazyContacts: true }], start, failStart); return; }
   AUTH.token = kept(AUTH.key) || '';
-  if (AUTH.token) call('hubInit', [], start, failStart); else noSession('');
+  if (AUTH.token) call('hubInit', [{ lazyContacts: true }], start, failStart); else noSession('');
 }
 /** No valid session: try the Google account this browser is signed into (laptops), otherwise ask for a code. */
 function noSession(note){
@@ -439,7 +465,7 @@ function signedIn(r){
   }
   hideLogin();
   $('main').innerHTML = '<div class="loading">Loading the Hub…</div>';
-  call('hubInit', [], start, failStart);
+  call('hubInit', [{ lazyContacts: true }], start, failStart);
 }
 function signOut(){
   var t = AUTH.token;
@@ -525,6 +551,8 @@ function showCode(email, msg){
 
 function start(d){
   S.started = true;
+  // how long from opening the Hub to it being ready (page + sign-in check + first data)
+  try { if (!S.readyNoted && window.performance && performance.now) { S.readyNoted = true; speedNote('(Hub opened, ready to use)', performance.now(), null, true); } } catch (e) {}
   S.user = d.user; S.org = d.company; S.modules = d.modules; S.emailPrefix = d.emailPrefix; S.scannerUrl = d.scannerUrl;
   S.data = d;
   document.title = d.company + ' Hub';
@@ -599,7 +627,24 @@ NAV.contacts = [
   { v:'scan',      label:'Scan my inbox',  icon:ICONS.mail,     blurb:'Add your contacts to the directory' }
 ];
 
-VIEWS.contactsInit = { init: function(d){ if (d.contacts) { C.list = d.contacts.list; C.types = d.contacts.types; } } };
+VIEWS.contactsInit = { init: function(d){
+  if (d.contacts) { C.list = d.contacts.list; C.types = d.contacts.types; C.loaded = true; return; }
+  // The Hub opens without the contacts (hubInit lazyContacts) and fetches them straight after, in the background
+  if (roleIn('contacts') === 'None') return;
+  C.loaded = false;
+  call('contactsRefresh', [], function(x){
+    C.loaded = true;
+    if (!x || !x.list) return;
+    C.list = x.list; C.types = x.types || [];
+    if ($('mbg') && $('mbg').classList.contains('open')) return;          // a form is open: leave it alone
+    var typing = document.activeElement && document.activeElement.id === 'q';
+    if (S.view === 'clients' && typing && $('results')) drawResults();   // keep the search box as it is
+    else if (['home', 'clients', 'companies'].indexOf(S.view) > -1) render();
+  }, function(){
+    C.loaded = true;                                         // the error is already shown; the live check tries again
+    if (['home', 'clients', 'companies'].indexOf(S.view) > -1) render();
+  });
+} };
 
 function cInitials(c){ var n = (c.name || c.email).replace(/[^A-Za-z ]/g,' ').trim().split(/\s+/); return ((n[0]||'?')[0] + (n.length > 1 ? n[n.length-1][0] : '')).toUpperCase(); }
 function cBadge(t){ return t ? '<span class="badge b-' + esc(t.split(' ')[0]) + '">' + esc(t) + '</span>' : ''; }
@@ -618,6 +663,7 @@ function emailLink(email){
 
 /* ---------- home widgets ---------- */
 VIEWS.contactsHome = { render: function(){
+  if (C.loaded === false) return '<div class="card empty">Loading the client directory…</div>';
   var cs = C.list, clients = cs.filter(function(c){ return c.type === 'Client'; }).length;
   var cos = Object.keys(cCompanies(cs)).filter(function(k){ return k !== '(No company)'; }).length;
   var recent = cs.filter(function(c){ return daysAgo(c.added) <= 30; }).length;
@@ -669,6 +715,7 @@ function cFiltered(){
   return list;
 }
 function drawResults(){
+  if (C.loaded === false) { $('count').textContent = ''; $('results').innerHTML = '<div class="card empty">Loading contacts…</div>'; return; }
   var list = cFiltered();
   $('count').textContent = list.length.toLocaleString() + ' of ' + C.list.length.toLocaleString();
   if (!list.length) { $('results').innerHTML = '<div class="card empty">No contacts match your search.</div>'; return; }
@@ -691,6 +738,7 @@ VIEWS.companies = {
       '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="cq" placeholder="Search companies…"></div><span class="count" id="ccount"></span></div><div id="cos" class="grid cos"></div>';
   },
   bind: function(){
+    if (C.loaded === false) { $('cos').innerHTML = '<div class="card empty">Loading companies…</div>'; return; }
     var map = cCompanies(C.list);
     var names = Object.keys(map).sort(function(a,b){ return map[b].length - map[a].length || a.localeCompare(b); });
     function draw(q){
@@ -5696,8 +5744,9 @@ VIEWS.hubadmin = {
     var x = HA.data;
     if (!x) return head + '<div class="card empty">Loading…</div>';
     var tog = '<div class="tog" style="margin-bottom:14px"><button class="' + (HA.tab === 'users' ? 'on' : '') + '" onclick="HA.tab=\'users\';render()">Hub users (' + x.users.length + ')</button>' +
-      '<button class="' + (HA.tab === 'settings' ? 'on' : '') + '" onclick="HA.tab=\'settings\';render()">Email lists &amp; reminders</button></div>';
-    return head + tog + (HA.tab === 'users' ? haUsers(x) : haSettings(x));
+      '<button class="' + (HA.tab === 'settings' ? 'on' : '') + '" onclick="HA.tab=\'settings\';render()">Email lists &amp; reminders</button>' +
+      '<button class="' + (HA.tab === 'speed' ? 'on' : '') + '" onclick="HA.tab=\'speed\';render()">Speed</button></div>';
+    return head + tog + (HA.tab === 'users' ? haUsers(x) : HA.tab === 'speed' ? haSpeed() : haSettings(x));
   }
 };
 function haUsers(x){
@@ -5744,6 +5793,34 @@ function haEdit(i){
       function(e){ b.disabled = false; err(e.message); });
   };
 }
+/* ---------- Speed: how long the Hub's server calls take on this device (speedNote in Hub.html) ---------- */
+function haSpeed(){
+  var l = speedList(), by = {}, since = Date.now() - 7 * 864e5;
+  l.forEach(function(r){ if (r[3] < since) return; (by[r[0]] = by[r[0]] || []).push(r); });
+  var mid = function(a){ if (!a.length) return -1; a = a.slice().sort(function(x, y){ return x - y; }); return a[Math.floor(a.length / 2)]; };
+  var sec = function(ms){ return ms < 0 ? '–' : (ms / 1000).toFixed(1) + ' s'; };
+  var rows = Object.keys(by).map(function(fn){
+    var a = by[fn], tot = a.map(function(r){ return r[1]; }), srv = a.map(function(r){ return r[2]; }).filter(function(v){ return v >= 0; });
+    var t = mid(tot), sv = mid(srv);
+    return { fn: fn, n: a.length, t: t, s: sv, travel: (t >= 0 && sv >= 0) ? t - sv : -1, max: Math.max.apply(null, tot),
+      fails: a.filter(function(r){ return !r[4]; }).length };
+  }).sort(function(a, b){ return b.t - a.t; });
+  return '<div class="card"><h3 style="margin-top:0">Speed on this device (last 7 days)</h3>' +
+    '<p class="small muted">Typical time for each kind of request, slowest first. <b>On Google</b> is the work itself (reading and writing the sheets). ' +
+    '<b>Travel</b> is everything else: the trip to Google and back, and Google starting the script. Only this device\'s last 300 requests are kept, and only names and times.</p>' +
+    (rows.length ? '<div style="overflow-x:auto"><table class="dir ha-tbl"><thead><tr><th>Request</th><th>Times</th><th>Typical</th><th>On Google</th><th>Travel</th><th>Slowest</th></tr></thead><tbody>' +
+      rows.map(function(r){
+        return '<tr><td class="em">' + esc(r.fn) + (r.fails ? ' <span class="small muted">(' + r.fails + ' failed)</span>' : '') + '</td><td>' + r.n + '</td><td><b>' + sec(r.t) + '</b></td><td>' + sec(r.s) +
+          '</td><td>' + sec(r.travel) + '</td><td>' + sec(r.max) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="empty">Nothing yet. Use the Hub for a while, then come back here.</div>') +
+    '<div class="btns" style="margin-top:12px"><button class="btn ghost" onclick="haSpeedClear()">Clear this device\'s times</button></div></div>';
+}
+function haSpeedClear(){
+  SPEED.list = [];
+  try { localStorage.removeItem(SPEED.key); } catch (e) {}
+  render(); toast('Cleared');
+}
+
 function haSettings(x){
   var s = x.settings;
   return '<div class="card ha-set">' +
@@ -6163,9 +6240,10 @@ function hpReelStart(){
  *         and any time from the menu. Plain words, a few lines. Update both with every release.
  * The same file is copied to the TEST Hub, which shows "(TEST)" after the number. */
 var HUB_VERSION = {
-  number: 73,
+  number: 74,
   date: '2026-12-15',
   news: [
+    'The Hub should feel quicker: pages and lists load faster.',
     'Each employee folder (FM2026 › HR › Employee files) is now sorted into <b>PPE</b> (with its <b>Signatures</b>), <b>Toolbox Talks</b> (with its <b>Signatures</b>) and <b>Driver forms</b> (with <b>Vehicle checks</b> and <b>Claims reports</b>). Files already there have been moved in.',
     '<b>Driver forms</b>: new <b>Vehicle inspection / defect report</b>, six guides to read and sign, and the fleet insurance schedule. Vehicle checks have their own page under Drivers.',
     'In <b>Send driver forms</b> nothing is ticked to start with: use <b>Select all</b> or tick what you need. Cancelled links no longer show anywhere.'
@@ -6460,6 +6538,7 @@ var HUB_VERSION = {
   /* ---------- Contacts ---------- */
   function applyContacts(d){
     if (!d || !d.list) return;
+    if (!C.loaded) { C.list = d.list; C.types = d.types; C.loaded = true; return; }   // first copy (lazy load): no "new contacts" toast
     var had = {}, openBefore = C.open ? cByEmail(C.open) : null, added = 0;
     C.list.forEach(function(c){ had[c.email] = 1; });
     d.list.forEach(function(c){ if (!had[c.email]) added++; });
