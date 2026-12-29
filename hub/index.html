@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-12-15T21:20:20.740Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2026-12-29T15:44:34.305Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OptimalFM Hub">
 <meta name="theme-color" content="#313F7A">
-<script>window.HUB_BUILD = 'f5813b4c38e1';</script>
+<script>window.HUB_BUILD = 'd7d804b7d2a6';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3417,6 +3417,8 @@ function jobsLoad(){
     function(e){ J.error = e.message || String(e); if (S.view === 'jobs' || S.view === 'job') render(); });
 }
 function jobFind(id){ return J.data && J.data.jobs.filter(function(j){ return j.id === id; })[0]; }
+/** A badge for a job on hold or cancelled (Jobs › Today), otherwise nothing. */
+function jobStatus(j){ return j.status === 'On hold' || j.status === 'Cancelled' ? '<span class="badge" style="background:#fff4dc;color:#8a5a00;margin-right:6px">' + j.status + '</span>' : ''; }
 function jobToday(){ var d = new Date(), m = d.getMonth() + 1, x = d.getDate(); return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (x < 10 ? '0' : '') + x; }
 function jobRange(a, b){ return a === b ? staffDay(a) : staffDay(a) + ' to ' + staffDay(b); }
 function jobMap(j){ var q = [j.address, j.postcode].filter(Boolean).join(', '); return q ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) : ''; }
@@ -3436,8 +3438,9 @@ VIEWS.jobs = {
     if (!x) return head + '<div class="card empty">Loading…</div>';
     var today = jobToday(), q = J.q.toLowerCase();
     var list = x.jobs.filter(function(j){
-      if (J.show === 'current' && j.to < today) return false;
-      if (J.show === 'past' && j.to >= today) return false;
+      var over = j.to < today || j.status === 'Cancelled';
+      if (J.show === 'current' && over && j.status !== 'On hold') return false;
+      if (J.show === 'past' && !over) return false;
       return !q || (j.name + ' ' + j.client + ' ' + j.address + ' ' + j.postcode + ' ' + j.crew.map(function(c){ return c.name; }).join(' ')).toLowerCase().indexOf(q) > -1;
     });
     if (J.show !== 'past') list.sort(function(a, b){ return a.from.localeCompare(b.from); });
@@ -3448,11 +3451,11 @@ VIEWS.jobs = {
       '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="jq" placeholder="Search job, client, address, operative…" value="' + esc(J.q) + '"></div>' +
       '<select id="jshow">' + opt('current', 'Current and upcoming') + opt('past', 'Finished') + opt('all', 'All') + '</select><span class="count">' + list.length + '</span></div>' +
       '<div class="card jlist" style="padding:0">' + (list.length ? list.map(function(j){
-        var on = j.from <= today && j.to >= today;
+        var on = j.from <= today && j.to >= today && !jobStatus(j);
         return '<div class="jr" onclick="go(\'job\',{id:\'' + esc(j.id) + '\'})"><div style="flex:1;min-width:0"><div class="jn">' + esc(j.name) + '</div>' +
           '<div class="small muted">' + esc([j.client, j.postcode].filter(Boolean).join(' · ')) + (j.rams && j.rams.length ? ' · <span style="color:var(--teal-dark)">RAMS ✓</span>' : '') + '</div></div>' +
-          '<span class="badge b-' + esc(j.type) + '">' + esc(j.type) + '</span>' +
-          '<div class="small" style="text-align:right;min-width:150px">' + esc(jobRange(j.from, j.to)) + '<div class="muted">' + (on ? 'On now · ' : '') + j.crew.length + (j.crew.length === 1 ? ' operative' : ' operatives') + '</div></div></div>';
+          jobStatus(j) + '<span class="badge b-' + esc(j.type) + '">' + esc(j.type) + '</span>' +
+          '<div class="small" style="text-align:right;min-width:150px">' + (jobStatus(j) ? '' : esc(jobRange(j.from, j.to))) + '<div class="muted">' + (on ? 'On now · ' : '') + j.crew.length + (j.crew.length === 1 ? ' operative' : ' operatives') + '</div></div></div>';
       }).join('') : '<div class="empty" style="padding:20px">No jobs here yet.' + (x.admin ? ' Use <b>+ Create job</b>.' : '') + '</div>') + '</div>';
   },
   bind: function(){
@@ -3485,16 +3488,17 @@ VIEWS.job = {
       (x.admin ? '<button class="btn teal xs" onclick="jobCrewAdd()">+ Add operatives</button>' : '') + '</h3>' +
       (j.crew.length ? '<table class="jcrew"><thead><tr><th>Name</th><th>On the planner as</th><th>Dates</th>' + (x.admin ? '<th></th>' : '') + '</tr></thead><tbody>' +
         j.crew.map(function(c, i){
-          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.planner) + '</td><td>' + esc(jobCrewDates(c)) + '</td>' +
+          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.planner) + '</td><td>' + esc(jobCrewDates(c)) + (c.part ? ' (' + esc(c.part) + ')' : '') + '</td>' +
             (x.admin ? '<td style="text-align:right"><button class="btn ghost xs" onclick="jobCrewEdit(' + i + ')">Change</button></td>' : '') + '</tr>';
         }).join('') + '</tbody></table>'
         : '<div class="muted small">No operatives yet. The planner shows "x" on the job\'s days until someone is added.</div>') +
       '<p class="small muted" style="margin:10px 0 0">Names go on the planner Monday to Friday. Add Saturdays and Sundays with <b>+ Add weekend work</b>.</p></div>';
     return back + '<div class="card" style="margin-bottom:16px"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:220px">' +
       '<h1 style="margin:0">' + esc(j.name) + '</h1><div class="muted">' + esc([j.client, jobRange(j.from, j.to)].filter(Boolean).join(' · ')) + '</div>' +
-      '<div style="margin-top:8px"><span class="badge b-' + esc(j.type) + '">' + esc(j.type) + '</span></div></div>' +
+      '<div style="margin-top:8px">' + jobStatus(j) + '<span class="badge b-' + esc(j.type) + '">' + esc(j.type) + '</span></div></div>' +
       '<div class="btns">' + (x.plannerUrl ? '<a class="btn ghost xs" href="' + esc(x.plannerUrl) + '" target="_blank" rel="noopener">Planner sheet</a>' : '') +
-      (x.admin ? '<button class="btn teal xs" onclick="go(\'jobpickup\',{id:\'' + esc(j.id) + '\'})">Pickups &amp; messages</button>' +
+      (x.admin ? '<button class="btn teal xs" onclick="go(\'today\',{job:\'H:' + esc(j.id) + '\'})">Move crew, push back or cancel</button>' +
+        '<button class="btn teal xs" onclick="go(\'jobpickup\',{id:\'' + esc(j.id) + '\'})">Pickups &amp; messages</button>' +
         '<button class="btn xs" onclick="jobEdit(\'' + esc(j.id) + '\')">Edit</button><button class="btn danger xs" onclick="jobDel()">Delete</button>' : '') + '</div></div>' +
       '<div class="warn hide" id="jsheet" style="margin-top:12px"></div></div>' +
       '<div class="grid two">' + details + jobRamsCard(j) + '</div>' + crew + (typeof eqJobCard === 'function' ? eqJobCard(j) : '');
@@ -3682,7 +3686,7 @@ function jobDel(){
 }
 
 /* ---------- crew ---------- */
-function jobCrewList(j){ return j.crew.map(function(c){ return { staffId:c.staffId, from:c.from, to:c.to, days:c.days }; }); }
+function jobCrewList(j){ return j.crew.map(function(c){ return { staffId:c.staffId, from:c.from, to:c.to, days:c.days, part:c.part }; }); }
 function jobIsWeekend(iso){ var n = new Date(iso + 'T12:00:00Z').getUTCDay(); return n === 0 || n === 6; }
 /** "Mon–Fri, 1 Dec to 19 Dec", "Sat 6 Dec", or (crew saved before Mon–Fri) "1 Dec to 19 Dec, every day". */
 function jobCrewDates(c){
@@ -4422,6 +4426,7 @@ function plDraw(){
   var days = '<details style="margin-top:14px"><summary class="small"><b>Day by day</b> (' + x.days.length + ')</summary>' +
     x.days.map(function(d){ return '<div class="pl-day"><b>' + esc(plDay(d.date)) + '</b> ' + d.people.map(function(p){ return esc(p.name); }).join(', ') + '</div>'; }).join('') + '</details>';
   var foot = '<div class="df" style="flex-wrap:wrap">' +
+    (j.hubJobId ? '' : '<button class="btn teal" onclick="closeStaffDrawer();go(\'today\',{job:todayTypedKey(\'' + plJs(j.name) + '\')})">Move crew, push back or cancel</button>') +
     '<button class="btn ghost" onclick="plSetHidden(' + (!j.hidden) + ')">' + (j.hidden ? 'Show again' : 'Hide') + '</button>' +
     '<button class="btn ghost" onclick="plMergeOpen()">Same job as…</button>' +
     (j.hubJobId ? '<button class="btn ghost" onclick="plUnlink()">Unlink</button>' :
@@ -4527,7 +4532,8 @@ function plPersonLoad(id){
 }
 function plPersonCard(p){
   var x = PL.person[p.id];
-  var head = '<div class="card" style="margin-top:16px"><h3>Jobs on the planner</h3>';
+  var head = '<div class="card" style="margin-top:16px"><h3 style="display:flex;align-items:center;gap:10px">Jobs on the planner<span style="flex:1"></span>' +
+    (plAdmin() ? '<button class="btn teal xs" onclick="go(\'today\',{op:\'' + plJs(p.id) + '\'})">Move</button>' : '') + '</h3>';
   if (!x) return head + '<div class="muted small">Loading…</div></div>';
   if (x.error) return head + '<div class="warn">' + esc(x.error) + '</div></div>';
   if (!x.ready) return head + '<div class="muted small">The Hub isn\'t reading the planner yet (Jobs › From the planner).</div></div>';
@@ -4751,6 +4757,573 @@ function wkChange(op, name){
     if (er) { er.textContent = e.message || String(e); er.classList.remove('hide'); } else toast(e.message || String(e));
   });
 }
+</script>
+
+<style>
+  :is(#td,#tddrawer){--deep:#2f7566;--soft:var(--teal-soft);--mute:#5f6877;--amber:#ffe3a6;--wn:#fff4dc;--red:#9B1C14;font-size:16px;line-height:1.4}
+  :is(#td,#tddrawer) *{box-sizing:border-box;min-width:0}
+  :is(#td,#tddrawer) button{border:0;background:none;padding:0;margin:0;cursor:pointer;text-align:left;color:inherit;font:inherit;touch-action:manipulation}
+  :is(#td,#tddrawer) button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+  :is(#td,#tddrawer) h1,:is(#td,#tddrawer) h2,:is(#td,#tddrawer) h3,:is(#td,#tddrawer) p{margin:0}
+  :is(#td,#tddrawer) h2,:is(#td,#tddrawer) h3{color:var(--navy)}
+  :is(#td,#tddrawer) .top{display:flex;align-items:center;gap:8px;min-height:44px}
+  :is(#td,#tddrawer) .top h1{flex:1;font-size:24px;line-height:1.15}
+  :is(#td,#tddrawer) .top button{height:44px;padding:0 14px;border-radius:22px;background:var(--navy-soft);color:var(--navy);font-weight:600;font-size:15px}
+  :is(#td,#tddrawer) .top button:disabled{opacity:.45;cursor:default}
+  :is(#td,#tddrawer) .st{font-size:13px;color:var(--mute);min-height:19px}
+  :is(#td,#tddrawer) .bar{background:#fbeaea;border:1px solid #efc4c4;color:#8b2525;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:15px}
+  :is(#td,#tddrawer) .bar.ok{background:var(--wn);border-color:#f0d9a6;color:#6b4700}
+  :is(#td,#tddrawer) .bar button{height:40px;font-weight:700;text-decoration:underline;margin-right:16px}
+  :is(#td,#tddrawer) .week{display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr)) 30px;gap:2px;margin:8px -6px 12px}
+  :is(#td,#tddrawer) .week button{height:54px;border-radius:12px;text-align:center;font-size:12px;line-height:1.3;color:var(--mute)}
+  :is(#td,#tddrawer) .week b{display:block;font-size:17px;font-weight:600;color:var(--navy)}
+  :is(#td,#tddrawer) .week .on{background:var(--navy);color:#fff}:is(#td,#tddrawer) .week .on b{color:#fff}
+  :is(#td,#tddrawer) .week .now:not(.on){box-shadow:inset 0 0 0 2px var(--teal)}
+  :is(#td,#tddrawer) svg{display:block;flex:none}:is(#td,#tddrawer) .week svg{margin:auto}
+  :is(#td,#tddrawer) .box{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  :is(#td,#tddrawer) .pool{background:var(--soft);padding:16px}
+  :is(#td,#tddrawer) .pool h2,:is(#td,#tddrawer) .job h2{font-size:17px;line-height:1.25;font-weight:600}
+  :is(#td,#tddrawer) .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  :is(#td,#tddrawer) .chip{height:44px;padding:0 14px;border-radius:22px;background:var(--navy-soft);color:var(--navy);font-weight:500;font-size:15px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;max-width:100%}
+  :is(#td,#tddrawer) .pool .chip{background:var(--deep);color:#fff}
+  :is(#td,#tddrawer) .chip small{font-size:12px;opacity:.85}
+  :is(#td,#tddrawer) .chip.add{background:none;box-shadow:inset 0 0 0 1.5px var(--teal);color:var(--deep)}
+  :is(#td,#tddrawer) .pool .chip.more{background:#fff;color:var(--deep)}
+  :is(#td,#tddrawer) .pool .chip.off{background:none;color:var(--mute);padding:0 4px}
+  :is(#td,#tddrawer) .job{padding:16px;border-top:1px solid var(--line)}
+  :is(#td,#tddrawer) .row{display:flex;gap:12px;align-items:flex-start}
+  :is(#td,#tddrawer) .row>:first-child{flex:1}
+  :is(#td,#tddrawer) .m{color:var(--mute);font-size:14px}
+  :is(#td,#tddrawer) .pb{height:44px;margin:-8px -8px -8px 0;padding:0 8px;color:var(--deep);font-weight:600;font-size:15px;white-space:nowrap}
+  :is(#td,#tddrawer) .tag{display:inline-block;background:var(--amber);color:#5a3c00;border-radius:6px;padding:1px 8px;font-size:13px;font-weight:600;margin-top:4px}
+  :is(#td,#tddrawer) .foot{padding:14px 16px;color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
+  :is(#td,#tddrawer) .foot a{color:var(--navy)}
+  :is(#td,#tddrawer) nav{display:flex;gap:4px;background:var(--navy-soft);border-radius:14px;padding:4px;margin:8px 0 4px}
+  :is(#td,#tddrawer) nav button{flex:1;height:46px;text-align:center;font-size:14px;font-weight:600;color:var(--navy);border-radius:11px}
+  :is(#td,#tddrawer) nav svg{margin:0 auto 1px}
+  :is(#td,#tddrawer) nav .on{background:#fff;box-shadow:0 1px 3px #0002}
+  :is(#td,#tddrawer) nav .new{background:var(--deep);color:#fff}
+  :is(#td,#tddrawer) .li{display:flex;width:100%;align-items:center;gap:12px;padding:10px 16px;min-height:60px;border-top:1px solid var(--line);color:var(--text)}
+  :is(#td,#tddrawer) .li>span:first-child{flex:1}:is(#td,#tddrawer) .li b{display:block;font-weight:600;color:var(--navy)}
+  :is(#td,#tddrawer) .li .go{color:var(--deep);font-weight:600;font-size:15px;white-space:nowrap}
+  :is(#td,#tddrawer) .sec{padding:18px 16px 8px;font-size:16px;font-weight:600}
+  :is(#td,#tddrawer) .in{display:block;width:100%;height:48px;border:1.5px solid #98a1b0;border-radius:12px;padding:0 14px;background:#fff;font-size:16px}
+  :is(#td,#tddrawer) label{display:block;font-weight:600;font-size:15px}:is(#td,#tddrawer) label .in{margin-top:4px;font-weight:400}
+  :is(#td,#tddrawer) .pad{padding:14px 16px}
+  :is(#td,#tddrawer) .sheet{background:#fff;width:100%;max-width:560px;max-height:94%;border-radius:20px 20px 0 0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+  :is(#td,#tddrawer) .sheet.up{animation:tdup .2s ease-out}
+  :is(#td,#tddrawer) .sh{display:flex;gap:4px;align-items:center;padding:12px 8px 8px 16px}
+  :is(#td,#tddrawer) .sh h2{flex:1;font-size:20px;line-height:1.2;font-weight:600}
+  :is(#td,#tddrawer) .ib{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;flex:none;color:var(--navy)}
+  :is(#td,#tddrawer) .ib.back{margin-left:-12px}
+  :is(#td,#tddrawer) .body{overflow-y:auto;overscroll-behavior:contain;padding-bottom:12px}
+  :is(#td,#tddrawer) .act{padding:10px 16px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+  :is(#td,#tddrawer) .go1{display:block;width:100%;min-height:52px;border-radius:14px;background:var(--deep);color:#fff;font-weight:600;font-size:17px;text-align:center;padding:6px 12px}
+  :is(#td,#tddrawer) .go1:disabled{background:#e4e7ed;color:var(--mute);cursor:default}
+  :is(#td,#tddrawer) .go1.red{background:var(--red)}
+  :is(#td,#tddrawer) .mini{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding:4px 10px 12px}
+  :is(#td,#tddrawer) .mini div{background:var(--navy-soft);border-radius:8px;padding:6px 1px;text-align:center;font-size:11px;line-height:1.3;overflow:hidden;overflow-wrap:anywhere}
+  :is(#td,#tddrawer) .mini div b{display:block}:is(#td,#tddrawer) .mini .f{background:var(--soft);color:var(--deep)}:is(#td,#tddrawer) .mini .o{background:#fff;box-shadow:inset 0 0 0 1px var(--line);color:var(--mute)}
+  :is(#td,#tddrawer) .mini .past{opacity:.55}:is(#td,#tddrawer) .mini .sel{box-shadow:inset 0 0 0 2px var(--navy)}
+  :is(#td,#tddrawer) .pre{display:flex;flex-wrap:wrap;gap:6px;padding:4px 16px 8px}:is(#td,#tddrawer) .pre .chip{padding:0 11px;font-size:14px}:is(#td,#tddrawer) .pre .on{background:var(--navy);color:#fff}
+  :is(#td,#tddrawer) .cal{padding:0 10px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  :is(#td,#tddrawer) .ch{display:flex;align-items:center;justify-content:space-between;font-weight:600;color:var(--navy)}
+  :is(#td,#tddrawer) .ch .ib:disabled{opacity:.3}
+  :is(#td,#tddrawer) .g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+  :is(#td,#tddrawer) .g i{font-style:normal;text-align:center;font-size:13px;color:var(--mute);padding-bottom:2px}
+  :is(#td,#tddrawer) .g.dd{touch-action:none}
+  :is(#td,#tddrawer) .g button{height:44px;text-align:center;position:relative;font-weight:600;border-radius:10px;border:2px solid #fff;touch-action:none;line-height:1}
+  :is(#td,#tddrawer) .g button:disabled{color:#a3abb8;font-weight:400;cursor:default}
+  :is(#td,#tddrawer) .g .bk::after{content:"";position:absolute;left:30%;right:30%;bottom:4px;height:4px;border-radius:2px;background:#d08a00}
+  :is(#td,#tddrawer) .g .ho{background:repeating-linear-gradient(135deg,#e3e7ee 0 4px,#fff 4px 8px)}
+  :is(#td,#tddrawer) .g .td{box-shadow:inset 0 0 0 1.5px var(--navy)}
+  :is(#td,#tddrawer) .g .sel{background:var(--teal);color:#0f1f3d}:is(#td,#tddrawer) .g .sel.bk::after{background:var(--navy)}
+  :is(#td,#tddrawer) .key{display:flex;flex-wrap:wrap;gap:4px 14px;padding:6px 16px;font-size:14px;color:var(--mute)}
+  :is(#td,#tddrawer) .key span::before{content:"";display:inline-block;width:14px;height:4px;border-radius:2px;background:#d08a00;margin-right:5px;vertical-align:middle}
+  :is(#td,#tddrawer) .key .h::before{height:12px;background:repeating-linear-gradient(135deg,#aab2c0 0 3px,#fff 3px 6px)}
+  :is(#td,#tddrawer) .note{margin:8px 16px 0;background:var(--wn);border-radius:12px;padding:12px}
+  :is(#td,#tddrawer) .note p+p{margin-top:4px}
+  :is(#td,#tddrawer) .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--navy-soft);border-radius:12px;padding:3px;margin-top:8px}
+  :is(#td,#tddrawer) .note .seg{background:#f3dfb0}
+  :is(#td,#tddrawer) .seg button{min-height:42px;border-radius:10px;text-align:center;font-weight:600;font-size:15px;line-height:1.15;padding:2px 4px}
+  :is(#td,#tddrawer) .seg .on{background:var(--navy);color:#fff}
+  :is(#td,#tddrawer) .cr{padding:12px 16px;border-top:1px solid var(--line)}
+  :is(#td,#tddrawer) .cr .note{margin:8px 0 0}
+  :is(#td,#tddrawer) .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 16px}
+  :is(#td,#tddrawer) .two button{min-height:48px;border-radius:12px;background:var(--navy-soft);color:var(--navy);font-weight:600;text-align:center}
+  :is(#td,#tddrawer) .two .p{background:var(--deep);color:#fff}:is(#td,#tddrawer) .two .r{color:var(--red)}
+  :is(#td,#tddrawer) .ck{width:26px;height:26px;border-radius:8px;border:2px solid #8590a1;display:grid;place-items:center;flex:none}
+  :is(#td,#tddrawer) .ck.on{background:var(--deep);border-color:var(--deep);color:#fff}
+  :is(#td,#tddrawer) .done{display:flex;align-items:center;gap:8px;margin:0 16px 10px;padding:2px 4px 2px 12px;border-radius:12px;background:var(--soft)}:is(#td,#tddrawer) .done span{flex:1}:is(#td,#tddrawer) .done button{height:44px;padding:0 10px;font-weight:700;color:var(--deep)}
+  :is(#td,#tddrawer) .sc{overflow-x:auto}
+  :is(#td,#tddrawer) table{border-collapse:collapse;font-size:13px;line-height:1.35;min-width:600px;width:100%;background:#fff}
+  :is(#td,#tddrawer) th,:is(#td,#tddrawer) td{border:1px solid var(--line);padding:6px 7px;vertical-align:top;text-align:left}
+  :is(#td,#tddrawer) th{background:#f6f7f9;color:var(--mute);font-weight:600;white-space:nowrap}:is(#td,#tddrawer) th.now{background:var(--soft);color:var(--deep)}
+  :is(#td,#tddrawer) tr>:first-child{position:sticky;left:0;min-width:128px;max-width:190px;background:#f6f7f9}
+  :is(#td,#tddrawer) td button{display:block;padding:3px 0;color:var(--navy);font-weight:500}
+  :is(#td,#tddrawer) td:first-child button{font-weight:600}
+  :is(#td,#tddrawer) td.e{background:var(--amber)}
+  :is(#td,#tddrawer) .cols{display:grid;grid-template-columns:minmax(0,1fr)}
+  :is(#td,#tddrawer) .tdside{display:none}
+  #tddrawer{display:none;position:fixed;inset:0;background:#26305f99;z-index:40;align-items:flex-end;justify-content:center}
+  #tddrawer.open{display:flex}
+  @keyframes tdup{from{transform:translateY(60px)}}
+  #tdtoast{position:fixed;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:540px;margin:auto;z-index:30;background:var(--navy);color:#fff;border-radius:14px;padding:12px 8px 6px 16px;box-shadow:0 6px 24px #0005;font-size:16px}
+  #tdtoast div{display:flex;gap:4px;justify-content:flex-end}
+  #tdtoast button{border:0;background:none;height:44px;padding:0 12px;font-weight:700;color:#a9dccf}
+  body:has(#td) .live{display:none}
+  #td{max-width:640px;padding-bottom:70px}
+  @media(min-width:861px){#tddrawer{align-items:center}#tddrawer .sheet{border-radius:20px}}
+  @media(min-width:1200px){#td{max-width:none}#td .cols{grid-template-columns:400px minmax(0,1fr);gap:20px;align-items:start}#td .tdside{display:block}#td .cols.wide{grid-template-columns:minmax(0,1fr)}#td .cols.wide .tdside{display:none}#td .top{padding-right:48px}#td .top,#td nav,#td .week{max-width:760px}}
+  @media(max-width:860px){#td table{table-layout:fixed;min-width:592px;width:592px}#td tr>:first-child{width:122px;min-width:0;max-width:122px;overflow-wrap:anywhere}}
+  @media(prefers-reduced-motion:reduce){#tddrawer .sheet{animation:none}}
+</style>
+<script>
+/* ================= TODAY (Jobs › Today): plan jobs and operatives from a phone =================
+ * Tap a person to move them, tap or drag days on a calendar, push a job back, hold or cancel it. Each change shows at once
+ * and is saved in the background, one at a time in order (Today.js todaySave); the planner sheet follows. If a save fails
+ * the page says so and shows what's really on the planner. Undo sends the opposite change, so it never undoes what the
+ * office typed on the sheet meanwhile. Nobody is messaged: Copy message is there to paste. */
+ICONS.today = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 15l3 3 5-6"/></svg>';
+(function(){
+  var was = VIEWS.plannerInit && VIEWS.plannerInit.init;
+  VIEWS.plannerInit = { init: function(d){
+    if (was) was(d);
+    if (!NAV.planner || roleIn('planner') === 'None') return;
+    NAV.planner.splice(0, 0, { v:'today', label:'Today', icon:ICONS.today, blurb:'Who is where today. Move people, push jobs back' });
+  }};
+})();
+/** The key a job typed on the planner has on the Today page (planKey_ in Planner.js). */
+function todayTypedKey(name){ return 'T:' + String(name || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, ''); }
+var TODAY = {};
+(function(){
+'use strict';
+const DN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ML = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+let Z = null, H = [], Q = [], P = {}, NOT = {}, sending = false, loading = false, loadErr = '', failed = null, notes = [], savedAt = 0, want = null, ver = 0;
+const U = { tab:'board', day:'', q:'', st:[], toast:null, all:false, was:'' };
+
+/* ---------- dates: plain yyyy-mm-dd ---------- */
+const D = s => new Date(s + 'T12:00:00Z'), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dow = s => D(s).getUTCDay(), we = s => dow(s) % 6 === 0, num = s => +s.slice(8), mon = s => MN[+s.slice(5, 7) - 1], monday = s => add(s, -((dow(s) + 6) % 7));
+const f1 = s => `${DN[dow(s)]} ${num(s)}`, f2 = s => `${f1(s)} ${mon(s)}`, uniq = a => [...new Set(a)].sort();
+const span = (a, b) => { const o = []; for (let d = a; d <= b; d = add(d, 1)) o.push(d); return o; };
+const wk = s => span(monday(s), add(monday(s), 6)), pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const T = () => Z.today, okDay = d => d >= T() && d <= Z.to && !NOT[d];
+function say(ds){
+  ds = uniq(ds); if (!ds.length) return 'no days';
+  const r = []; ds.forEach(d => { const l = r[r.length - 1]; l && add(l[1], 1) === d ? l[1] = d : r.push([d, d]); });
+  // Mon-Fri weeks in a row read as one run
+  if (r.length > 1 && !ds.some(we) && r.every((x, i) => !i || (dow(r[i - 1][1]) === 5 && dow(x[0]) === 1 && add(r[i - 1][1], 3) === x[0]))) return `${f2(r[0][0])} to ${f2(ds[ds.length - 1])}, Mon to Fri`;
+  if (r.length > 4) return `${pl(ds.length, 'day')} from ${f2(ds[0])}`;
+  return r.map(([a, b], i) => { const e = i === r.length - 1 || mon(b) !== mon(r[i + 1][0]) ? f2(b) : f1(b); return a === b ? e : `${mon(a) === mon(b) ? f1(a) : f2(a)}${add(a, 1) === b ? ' and ' : ' to '}${e}`; }).join(', ');
+}
+const wshift = (s, n) => { while (n) { s = add(s, n > 0 ? 1 : -1); if (!we(s)) n -= Math.sign(n); } return s; };
+
+/* ---------- reading the plan ---------- */
+const adm = () => !!(Z && Z.admin), nm = o => (P[o] || {}).short || o.replace(/^n:/, ''), full = o => (P[o] || {}).name || nm(o);
+const job = id => Z.jobs.find(j => j.id === id), at = (o, d) => Z.A.filter(a => a.o === o && a.d === d), offOn = (o, d) => (Z.off[o] || {})[d] || '', isOff = (o, d) => !!offOn(o, d);
+const crewOn = (id, d) => Z.A.filter(a => a.j === id && a.d === d).sort((a, b) => nm(a.o).localeCompare(nm(b.o))), rem = j => j.days.filter(d => d >= T()), opDays = (o, id) => uniq(Z.A.filter(a => a.o === o && a.j === id && a.d >= T()).map(a => a.d));
+const crew = id => uniq(Z.A.filter(a => a.j === id && a.d >= T()).map(a => a.o)).sort((a, b) => nm(a).localeCompare(nm(b)));
+const base = () => U.day < T() ? T() : U.day, live = () => Z.jobs.filter(j => j.st === 'live' && rem(j).length).sort((a, b) => rem(a)[0].localeCompare(rem(b)[0]) || a.name.localeCompare(b.name));
+const ops = () => Z.people.filter(p => !p.left).map(p => p.id), regular = o => (P[o] || {}).regular || (P[o] || {}).typed;
+const where = (o, d) => { const a = at(o, d); return a.length ? a.map(x => job(x.j).name + (x.part ? ' ' + x.part : '')).join(' and ') : offOn(o, d) || 'Free'; };
+
+/* ---------- a change as a list of differences: what's saved, and what Undo reverses ---------- */
+function diffOf(a, b){
+  const ja = {}, d = { create:[], jobs:[], out:[], add:[], del:[] };
+  a.jobs.forEach(j => { ja[j.id] = j; });
+  b.jobs.forEach(j => {
+    const o = ja[j.id]; delete ja[j.id];
+    if (!o) { d.create.push({ id:j.id, name:j.name, info:j.info, days:rem(j) }); return; }
+    const c = { id:j.id, on:rem(j).filter(x => !o.days.includes(x)), off:rem(o).filter(x => !j.days.includes(x)) };
+    let n = c.on.length + c.off.length;
+    if (o.name !== j.name) { c.name = j.name; n++; }
+    if (o.info !== j.info) { c.info = j.info; n++; }
+    if (o.st !== j.st) { c.st = j.st; c.was = j.was || []; n++; }
+    if (n) d.jobs.push(c);
+  });
+  d.del = Object.keys(ja);
+  const k = x => x.o + '|' + x.j + '|' + x.d + '|' + x.part, ka = new Set(a.A.map(k)), kb = new Set(b.A.map(k));
+  a.A.forEach(x => { if (x.d >= T() && !kb.has(k(x)) && !d.del.includes(x.j)) d.out.push({ o:x.o, j:x.j, d:x.d }); });
+  b.A.forEach(x => { if (x.d >= T() && !ka.has(k(x))) d.add.push({ o:x.o, j:x.j, d:x.d, part:x.part, label:nm(x.o) }); });
+  return d;
+}
+const empty = d => !(d.create.length + d.jobs.length + d.out.length + d.add.length + d.del.length);
+function apply(s, d){
+  d.create.forEach(j => { if (!s.jobs.some(x => x.id === j.id)) s.jobs.push({ id:j.id, name:j.name, info:j.info, days:[...j.days], st:'live', hub:true }); });
+  d.jobs.forEach(c => {
+    const j = s.jobs.find(x => x.id === c.id); if (!j) return;
+    j.days = uniq([...j.days.filter(x => !c.off.includes(x)), ...c.on]);
+    if (c.name !== undefined) j.name = c.name;
+    if (c.info !== undefined) j.info = c.info;
+    if (c.st) { j.st = c.st; j.was = c.was; }
+  });
+  const gone = new Set(d.out.concat(d.add).map(x => x.o + '|' + x.j + '|' + x.d));
+  s.A = s.A.filter(x => !gone.has(x.o + '|' + x.j + '|' + x.d) && !d.del.includes(x.j));
+  d.add.forEach(x => { if (s.jobs.some(j => j.id === x.j)) s.A.push({ o:x.o, j:x.j, d:x.d, part:x.part }); });
+  s.jobs = s.jobs.filter(j => !d.del.includes(j.id));
+}
+const opid = () => 'op-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+function commit(fn, msg, copy){
+  const old = JSON.parse(JSON.stringify({ jobs:Z.jobs, A:Z.A }));
+  fn();
+  const d = diffOf(old, Z), back = diffOf(Z, old);
+  if (empty(d)) { toastUp('Nothing to change.', null, true); return; }
+  H.push(back); if (H.length > 20) H.shift();
+  Q.push(Object.assign({ opId:opid() }, d)); notes = [];
+  toastUp(msg, copy); send();
+}
+function undo(){
+  if (!H.length) return;
+  const d = H.pop();
+  d.out = d.out.filter(x => x.d >= T()); d.add = d.add.filter(x => x.d >= T());
+  apply(Z, d);
+  Q.push(Object.assign({ opId:opid() }, d));
+  U.st = []; notes = []; toastUp('Undone.', null, true); send();
+}
+function put(o, id, ds, mode, part){
+  ds.forEach(d => {
+    const oth = at(o, d).filter(a => a.j !== id);
+    Z.A = Z.A.filter(a => !(a.o === o && a.d === d && (a.j === id || mode === 'move')));
+    if (mode === 'both' && part) oth.forEach(a => { if (!a.part) a.part = part === 'AM' ? 'PM' : 'AM'; });
+    Z.A.push({ o, j:id, d, part:mode === 'both' ? part : '' });
+  });
+  const j = job(id); j.days = uniq([...j.days, ...ds]);
+}
+let tm; function toastUp(msg, copy, plain){ U.toast = { msg, copy, plain }; clearTimeout(tm); tm = setTimeout(() => { U.toast = null; drawToast(); }, 9000); }
+
+/* ---------- loading and saving ---------- */
+function adopt(x){
+  ver++;
+  Z = x; P = {}; NOT = {};
+  x.people.forEach(p => { P[p.id] = p; });
+  x.noDay.forEach(d => { NOT[d] = 1; });
+  if (!U.day || U.day < x.from || U.day > x.to || U.day === U.was) U.day = x.today;     // still on "today" after midnight
+  U.was = x.today;
+  Q.forEach(q => apply(Z, q));
+  U.st = U.st.filter(t => !((t.id && t.k !== 'days' && !job(t.id)) || (t.job && !job(t.job))));
+}
+function load(){
+  if (loading || sending || Q.length) return;
+  loading = true; const mine = ver;
+  call('todayData', [], x => {
+    loading = false; loadErr = '';
+    if (!x || sending || Q.length || mine !== ver || (Z && (U.st.length || g))) { drawIf(); return; }
+    adopt(x); opened(); drawIf();
+  }, e => { loading = false; loadErr = e.message || String(e); drawIf(); });
+}
+function send(){
+  if (sending || !Q.length || failed) return;
+  sending = true;
+  call('todaySave', [Q[0]], x => {
+    sending = false; Q.shift(); savedAt = Date.now();
+    const ids = x.ids || {};
+    if (Object.keys(ids).length) {
+      const re = v => { let s = JSON.stringify(v); for (const k in ids) s = s.split('"' + k + '"').join('"' + ids[k] + '"'); return JSON.parse(s); };
+      Q = re(Q); H = re(H); U.st = re(U.st);
+    }
+    notes = notes.concat(x.notes || []);
+    adopt(x); stale(); drawIf(true); send();
+  }, e => {
+    sending = false;
+    const m = e.message || String(e);
+    U.toast = null; clearTimeout(tm);
+    if (/Couldn.t reach|busy just now|sign in/i.test(m)) { failed = { msg:m, retry:true }; drawIf(); return; }
+    // the planner said no: forget what was waiting and show what's really there
+    failed = { msg:m }; Q = []; H = []; U.st = []; U.toast = null; ver++; load(); drawIf();
+  });
+}
+/** The other Jobs pages and the Home tile read again next time they're opened. */
+function stale(){
+  if (typeof HP_LIVE !== 'undefined' && S.view !== 'home') HP_LIVE.data = null;
+  if (typeof J !== 'undefined' && J.data) { if (S.view === 'job' || S.view === 'jobs') jobsLoad(); else J.data = null; }
+}
+function opened(){
+  if (!want || !Z) return;
+  const w = want; want = null;
+  if (w.job) { if (job(w.job)) U.st = [{ k:'job', id:w.job }]; else toastUp('That job has no days from last week onwards, so it isn\u2019t shown here.', null, true); }
+  if (w.op) { if (P[w.op]) U.st = [{ k:'op', op:w.op }]; }
+}
+TODAY.refresh = () => { if (Z) load(); };
+window.addEventListener('beforeunload', e => { if (Q.length) { e.preventDefault(); e.returnValue = ''; } });
+setInterval(() => { if (S.view === 'today' && Z && !document.hidden && !U.st.length && !g && !failed) load(); }, 120000);
+
+/* ---------- drawing helpers ---------- */
+const ic = (p, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
+const I = { l:'M15 5l-7 7 7 7', r:'M9 5l7 7-7 7', x:'M6 6l12 12M18 6L6 18', plus:'M12 5v14M5 12h14', tick:'M5 12l5 5 9-10' };
+const B = (a, cls, html, x = '') => `<button type="button" class="${cls}" data-a="${esc(a)}" ${x}>${html}</button>`;
+const search = ph => `<div class="pad"><input class="in" id="tdq" type="search" placeholder="${ph}" aria-label="${ph}" value="${esc(U.q)}"></div>`;
+const hit = (s, q) => s.toLowerCase().includes((q === undefined ? U.q : q).trim().toLowerCase());
+const names = a => a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+const who = os => names(os.map(nm)), same = (a, b) => uniq(a).join() === uniq(b).join();
+
+/* ---------- main screens ---------- */
+function week(){
+  const ds = wk(U.day);
+  return `<div class="week">${B('wk|-7', '', ic(I.l, 18), `aria-label="Week before" ${ds[0] <= Z.from ? 'disabled style="opacity:.3"' : ''}`)}${ds.map(d => B('day|' + d, (d === U.day ? 'on ' : '') + (d === T() ? 'now' : ''), `${DN[dow(d)]}<b>${num(d)}</b>`, `aria-label="${f2(d)}" aria-pressed="${d === U.day}"`)).join('')}${B('wk|7', '', ic(I.r, 18), `aria-label="Week after" ${ds[6] >= Z.to ? 'disabled style="opacity:.3"' : ''}`)}</div>`;
+}
+const unnamed = (j, d) => j.days.includes(d) && !crewOn(j.id, d).length;
+function board(){
+  const d = U.day, js = Z.jobs.filter(j => (j.st === 'live' && j.days.includes(d)) || crewOn(j.id, d).length), list = ops().filter(o => regular(o) && !P[o].typed);
+  const free = list.filter(o => !at(o, d).length && !isOff(o, d)), off = list.filter(o => isOff(o, d) && !at(o, d).length), show = U.all ? free : free.slice(0, 12), edit = adm() && d >= T();
+  return `<div class="box"><section class="pool"><h2>${free.length ? `Free ${d === T() ? 'today' : 'on ' + f1(d)}: ${free.length}` : 'Nobody is free'}</h2><div class="chips">${show.map(o => B('op|' + o, 'chip', esc(nm(o)))).join('')}${free.length > show.length ? B('all', 'chip more', `Show all ${free.length}`) : ''}${(U.all || free.length <= 12) ? off.map(o => B('op|' + o, 'chip off', `${esc(nm(o))} <small>${esc(offOn(o, d).toLowerCase())}</small>`)).join('') : ''}</div></section>` +
+    (js.map(j => {
+      const c = crewOn(j.id, d);
+      return `<section class="job"><div class="row">${B('job|' + j.id, '', `<h2>${esc(j.name)}</h2>${j.info ? `<span class="m">${esc(j.info)}</span>` : ''}`)}${edit ? B('push|' + j.id, 'pb', 'Push back') : ''}</div>${c.length ? '' : '<span class="tag">Nobody named on this job</span>'}<div class="chips">${c.map(a => B('op|' + a.o, 'chip', esc(nm(a.o)) + (a.part ? ` <small>${a.part}</small>` : ''))).join('')}${edit ? B('pick|' + j.id, 'chip add', ic(I.plus, 18) + 'Add') : ''}</div></section>`;
+    }).join('') || `<section class="job"><p>No jobs on the planner for ${f2(d)}.</p></section>`) +
+    `<p class="foot">From the Division Planner. Changes here go onto the sheet. Nobody is messaged.${Z.plannerUrl ? ` <a href="${esc(Z.plannerUrl)}" target="_blank" rel="noopener">Open the sheet</a>` : ''}</p></div>`;
+}
+function opsList(){
+  const l = ops().filter(o => U.q.trim() ? hit(nm(o) + ' ' + full(o)) : regular(o));
+  return l.map(o => B('op|' + o, 'li', `<span><b>${esc(nm(o))}</b><span class="m">${esc(where(o, U.day))}</span></span><span class="go">${!adm() ? '' : at(o, base()).length ? 'Move' : 'Assign'}</span>`)).join('') + (U.q.trim() ? '' : '<p class="pad m">People named on the planner lately. Search to find anyone else on Staff.</p>') || '<p class="pad m">Nobody matches that.</p>';
+}
+function jobsList(){
+  const L = (t, a, sub) => { a = a.filter(j => hit(j.name + ' ' + j.info)); return a.length ? `<h2 class="sec">${t}</h2>` + a.map(j => B('job|' + j.id, 'li', `<span><b>${esc(j.name)}</b><span class="m">${esc(sub(j))}</span></span><span class="go">Open</span>`)).join('') : ''; };
+  const s = j => `${say(rem(j))}. ${crew(j.id).length ? pl(crew(j.id).length, 'op') : 'Nobody on it yet'}`, l = live();
+  return L('On now', l.filter(j => j.days[0] <= T()), s) + L('Coming up', l.filter(j => j.days[0] > T()), s) + L('On hold', Z.jobs.filter(j => j.st === 'hold'), () => 'No date yet') + L('Cancelled', Z.jobs.filter(j => j.st === 'off'), () => 'Kept so you can bring it back') + L('Finished lately', Z.jobs.filter(j => j.st === 'live' && !rem(j).length && j.days.length), j => say(j.days)) || '<p class="pad m">No job matches that.</p>';
+}
+function grid(){
+  const all = wk(U.day), js = Z.jobs.filter(j => (j.st === 'live' && j.days.some(d => all.includes(d))) || Z.A.some(a => a.j === j.id && all.includes(a.d)));
+  const ds = all.filter(d => !we(d) || js.some(j => crewOn(j.id, d).length || j.days.includes(d)));
+  return `<div class="sc"><table><thead><tr><th scope="col">Job</th>${ds.map(d => `<th scope="col" class="${d === T() ? 'now' : ''}">${DN[dow(d)]} ${num(d)}</th>`).join('')}</tr></thead><tbody>${js.map(j => `<tr><td>${B('job|' + j.id, '', esc(j.name))}</td>${ds.map(d => `<td class="${j.st === 'live' && unnamed(j, d) ? 'e' : ''}">${crewOn(j.id, d).map(a => B('opd|' + a.o + '|' + d, '', esc(nm(a.o)) + (a.part ? ' ' + a.part : ''))).join('')}${j.st === 'live' && unnamed(j, d) ? '<span class="m">nobody</span>' : ''}</td>`).join('')}</tr>`).join('') || `<tr><td>No jobs</td><td colspan="${ds.length}"></td></tr>`}</tbody></table></div>`;
+}
+
+/* ---------- calendar ---------- */
+function cal(t, o){
+  const m = t.m, [y, mm] = m.split('-').map(Number), a = monday(m + '-01'), z = new Date(Date.UTC(y, mm, 0)).toISOString().slice(0, 10), ds = span(a, add(monday(z), 6));
+  return `<div class="cal"><div class="ch">${B('cm|-1', 'ib', ic(I.l), `aria-label="Month before" ${m <= T().slice(0, 7) ? 'disabled' : ''}`)}<span>${ML[mm - 1]} ${y}</span>${B('cm|1', 'ib', ic(I.r), `aria-label="Month after" ${m >= Z.to.slice(0, 7) ? 'disabled' : ''}`)}</div><div class="g">${['M','T','W','T','F','S','S'].map(x => `<i>${x}</i>`).join('')}</div><div class="g dd">${ds.map(d => d.slice(0, 7) !== m ? '<span></span>' : `<button type="button" data-d="${d}" class="${t.days.includes(d) ? 'sel ' : ''}${o.bk && o.bk(d) ? 'bk ' : ''}${o.ho && o.ho(d) ? 'ho ' : ''}${d === T() ? 'td' : ''}" ${okDay(d) ? '' : 'disabled'} aria-label="${f2(d)}${o.bk && o.bk(d) ? ', booked' : ''}${o.ho && o.ho(d) ? ', off' : ''}" aria-pressed="${t.days.includes(d)}">${num(d)}</button>`).join('')}</div></div>`;
+}
+function presets(t){
+  const b = t.b, end = we(b) ? add(monday(b), 6) : add(monday(b), 4), L = [[b === T() ? 'Just today' : 'Just ' + f1(b), [b]]];
+  if (end > b) L.push(['Rest of week', span(b, end)]);
+  const j = t.job && job(t.job); if (j && rem(j).length > 1) L.push(['All job days', rem(j)]);
+  if (t.freed && t.freed.length > 1) L.push(['Their freed days', t.freed]);
+  L.forEach(p => { p[1] = p[1].filter(okDay); }); t.P = L.map(p => p[1]);
+  return `<div class="pre">${L.map((p, i) => B('pre|' + i, 'chip' + (p[1].length && same(t.days, p[1]) ? ' on' : ''), p[0])).join('')}</div>`;
+}
+function clashes(t){
+  const L = [];
+  t.ops.forEach(o => { const by = {}; t.days.filter(d => !(t.edit && t.had.includes(d))).forEach(d => at(o, d).forEach(a => { if (a.j !== t.job) (by[a.j] = by[a.j] || []).push(d); })); for (const k in by) L.push({ o, j:k, ds:by[k] }); });
+  return L;
+}
+const hols = (o, ds) => ds.filter(d => isOff(o, d)), offWord = (o, ds) => uniq(hols(o, ds).map(d => offOn(o, d))).join(' / ').toLowerCase();
+
+/* ---------- the panels that slide up ---------- */
+const V = {
+  op(t){
+    const o = t.op, b = base(), cur = uniq(Z.A.filter(a => a.o === o && a.d >= T()).map(a => a.j)), on = at(o, b).map(a => a.j), to = live().filter(j => !on.includes(j.id));
+    return [t.queue ? `Where should ${esc(nm(o))} go?` : esc(full(o)), `<div class="mini">${wk(b).map(d => { const a = at(o, d); return `<div class="${a.length ? '' : isOff(o, d) ? 'o' : 'f'}${d < T() ? ' past' : ''}${d === b ? ' sel' : ''}"><b>${DN[dow(d)]}<br>${num(d)}</b>${a.length ? a.map(x => esc(job(x.j).name.split(' ')[0])).join('<br>') : isOff(o, d) ? 'Off' : we(d) ? '-' : 'Free'}</div>`; }).join('')}</div>` +
+      (adm() ? `<h3 class="sec" style="padding-top:8px">${on.length ? 'Move to' : 'Assign to'}</h3>${B('to|new', 'li', `<span><b>New job</b><span class="m">Just needs a name for now</span></span><span class="go">${ic(I.plus)}</span>`)}${to.map(j => B('to|' + j.id, 'li', `<span><b>${esc(j.name)}</b><span class="m">${esc(say(rem(j)))}</span></span><span class="go">${ic(I.r)}</span>`)).join('')}` : '') +
+      (cur.length && !t.queue ? `<h3 class="sec">Booked on</h3>${cur.map(id => adm() ? B('edit|' + o + '|' + id, 'li', `<span><b>${esc(job(id).name)}</b><span class="m">${esc(say(opDays(o, id)))}</span></span><span class="go">Change days</span>`) : `<div class="li"><span><b>${esc(job(id).name)}</b><span class="m">${esc(say(opDays(o, id)))}</span></span></div>`).join('')}${adm() ? B('free|' + o, 'li', `<span><b>Back to the pool</b><span class="m">Take them off without a new job</span></span><span class="go">${ic(I.r)}</span>`) : ''}` : ''), t.queue ? B('skip', 'go1', 'Leave in the pool for now') : ''];
+  },
+  days(t){
+    const j = t.job && job(t.job), w = who(t.ops), c = t.free ? [] : clashes(t), n = t.days.length, out = j ? t.days.filter(d => !j.days.includes(d)) : [], h = t.free ? [] : t.ops.filter(o => hols(o, t.days).length);
+    const title = t.free ? `Free up ${esc(w)}` : t.edit ? `${esc(w)} at ${esc(j.name)}` : j ? `${esc(w)} to ${esc(j.name)}` : `${esc(w)} to a new job`;
+    const lab = t.edit ? (n ? (same(t.days, t.had) ? 'No changes yet' : `Save ${pl(n, 'day')}`) : 'Take off this job') : !n ? 'Pick at least one day' : t.free ? `Free up for ${pl(n, 'day')}` : `${c.length && t.mode === 'move' ? 'Move' : 'Assign'} for ${pl(n, 'day')}`;
+    return [title, (j || t.free ? '' : `<div class="pad" style="padding-top:0"><label for="tdnn">Job name<input class="in" id="tdnn" autocomplete="off" maxlength="80" value="${esc(t.name || '')}" placeholder="Such as Moss Street Nursery"></label></div>`) + presets(t) + cal(t, { bk:d => t.ops.some(o => at(o, d).some(a => a.j !== t.job || t.free)), ho:d => t.ops.some(o => isOff(o, d)) }) +
+      `<div class="key"><span>${t.free ? 'Booked' : 'On another job'}</span><span class="h">Off</span></div>` +
+      (c.length ? `<div class="note">${c.map(x => `<p>${esc(nm(x.o))} is on ${esc(job(x.j).name)} ${esc(say(x.ds))}.</p>`).join('')}<div class="seg">${[['move','Take off it'],['both','Do both']].map(([k, l]) => B('mode|' + k, t.mode === k ? 'on' : '', l)).join('')}</div>${t.mode === 'both' ? `<div class="seg">${[['','Any time'],['AM','Morning here'],['PM','Afternoon here']].map(([k, l]) => B('part|' + k, t.part === k ? 'on' : '', l)).join('')}</div>` : ''}</div>` : '') +
+      h.map(o => `<div class="note"><p>${esc(nm(o))} is off (${esc(offWord(o, t.days))}) ${esc(say(hols(o, t.days)))}. You can still book them.</p></div>`).join('') +
+      (out.length && n ? `<p class="pad m">${esc(j.name)} isn\u2019t booked for ${esc(say(out))}, so ${out.length === 1 ? 'that day' : 'those days'} will be added to the job.</p>` : '') + '<p class="pad m">Tap days, or drag across a run of them. Dragging skips weekends unless you start or end on one.</p>',
+      B('ok', 'go1', lab, (t.edit ? same(t.days, t.had) : !n) ? 'disabled' : '')];
+  },
+  job(t){
+    const j = job(t.id), c = crew(j.id), r = rem(j), hubBtn = j.hub && j.id.charAt(0) === 'H' ? B('page|' + j.id, '', 'Full details') : '';
+    const list = c.map(o => adm() ? B('edit|' + o + '|' + j.id, 'li', `<span><b>${esc(nm(o))}</b><span class="m">${esc(say(opDays(o, j.id)))}</span></span><span class="go">Change days</span>`) : `<div class="li"><span><b>${esc(nm(o))}</b><span class="m">${esc(say(opDays(o, j.id)))}</span></span></div>`).join('') || '<p class="pad m">Nobody yet.</p>';
+    return [esc(j.name), `<p class="pad m" style="padding-top:0">${j.info ? esc(j.info) + '<br>' : ''}${j.st === 'hold' ? 'On hold, no date yet' : j.st === 'off' ? 'Cancelled' : r.length ? esc(say(r)) : 'Finished'}${j.hub ? '' : '<br>Typed on the planner sheet'}</p>` +
+      (j.st === 'live' ? `<div class="two">${adm() ? B('pick|' + j.id, 'p', 'Add ops') + (r.length ? B('push|' + j.id, '', 'Push back') : '') + B('form|' + j.id, '', j.hub ? 'Edit job' : 'Change dates') + (r.length ? B('cancel|' + j.id, 'r', 'Cancel job') : '') : ''}${hubBtn}</div><h3 class="sec">Crew from today</h3>${list}`
+        : `<div class="two">${adm() ? B('form|' + j.id, 'p', j.st === 'hold' ? 'Set the dates' : 'Bring it back') + (j.st === 'hold' ? B('cancel|' + j.id, 'r', 'Cancel job') : '') : ''}${hubBtn}</div>`), ''];
+  },
+  pick(t){ const j = job(t.id); return [`Add to ${esc(j.name)}`, `<div class="pad" style="padding-top:0"><input class="in" id="tdpq" type="search" placeholder="Find anyone on Staff" aria-label="Find anyone on Staff" value="${esc(t.q || '')}"></div><p class="pad m" style="padding-top:0">Free on ${f1(base())} first. Tap as many as you need.</p><div id="tdpl">${pickList(t)}</div>`, B('picked', 'go1', t.sel.length ? `Pick days for ${pl(t.sel.length, 'op')}` : 'Tap who you need', t.sel.length ? '' : 'disabled')]; },
+  form(t){
+    const j = t.id && job(t.id), typed = j && !j.hub;
+    return [j ? (j.st === 'live' ? (typed ? 'Change dates' : 'Edit job') : j.st === 'hold' ? 'Set the dates' : 'Bring back job') : 'New job', (typed ? `<p class="pad m" style="padding-top:0">${esc(j.name)}. Its name is typed on the planner sheet, so change that there.</p>` : `<div class="pad" style="padding-top:0;display:grid;gap:10px"><label for="tdnn">Job name<input class="in" id="tdnn" autocomplete="off" maxlength="80" value="${esc(t.name)}" placeholder="Such as Moss Street Nursery"></label><label for="tdni">Details, if you have them<input class="in" id="tdni" autocomplete="off" maxlength="140" value="${esc(t.info)}" placeholder="Site, type of clean, contact"></label></div>`) + `${presets(t)}${cal(t, {})}<p class="pad m" style="padding-block:4px">${t.days.length ? esc(say(t.days)) : 'No days picked'}</p>` +
+      (j && crew(j.id).some(o => opDays(o, j.id).some(d => !t.days.includes(d))) ? '<div class="note"><p>Crew booked on days you\u2019ve removed go back to the pool for those days.</p></div>' : ''), B('okform', 'go1', !t.days.length ? 'Pick at least one day' : j ? 'Save job' : 'Save and add ops', t.days.length ? '' : 'disabled')];
+  },
+  push(t){
+    const j = job(t.id), c = crew(j.id), p = t.kind === 'push', s = t.days[0], nd = s ? shift(j, s) : null, bad = p && nd ? nd.days.filter(d => !okDay(d)) : [];
+    const opts = (p ? [['move','Move with job']] : []).concat([['re','Reassign'],['pool','Back to pool']]), need = c.some(o => !t.ch[o] || (t.ch[o] === 'move' && !p));
+    const seg = (a, v) => `<div class="seg">${opts.map(([k, l]) => B(a + k, v === k ? 'on' : '', l)).join('')}</div>`;
+    return [t.kind === 'off' ? `Cancel ${esc(j.name)}` : `Push back ${esc(j.name)}`, (t.kind === 'off' ? '<p class="pad m" style="padding-top:0">The job is kept in your list, so you can bring it back.</p>' :
+      `<p class="pad m" style="padding-block:0 8px">Booked for ${esc(say(rem(j)))}. When does it start now?</p><div class="pre">${[['Next working day', wshift(rem(j)[0], 1)], ['A week later', add(rem(j)[0], 7)]].map(([l, d]) => B('start|' + d, 'chip' + (p && s === d ? ' on' : ''), l, okDay(d) ? '' : 'disabled')).join('')}${B('hold', 'chip' + (p ? '' : ' on'), 'No date yet')}</div>${p ? cal(t, { bk:d => rem(j).includes(d) }) + '<div class="key"><span>Booked now</span></div>' : '<p class="pad m">The job goes on hold until you set a date.</p>'}${p && nd ? `<p class="pad"><b>New dates: ${esc(say(nd.days))}</b></p>` : ''}${bad.length ? `<div class="note"><p>The planner sheet has no column for ${esc(say(bad))}. Pick another start day.</p></div>` : ''}`) +
+      (c.length ? `<h3 class="sec">What about the crew?</h3><div class="cr" style="border:0;padding-top:0"><span class="m">Everyone</span>${seg('all1|', c.every(o => t.ch[o] === t.ch[c[0]]) ? t.ch[c[0]] : '')}</div>${c.map(o => {
+        const nds = p && nd && t.ch[o] === 'move' ? opDays(o, j.id).map(nd.f) : [], by = {}; nds.forEach(d => at(o, d).forEach(a => { if (a.j !== j.id) (by[a.j] = by[a.j] || []).push(d); })); const k = Object.keys(by), ho = hols(o, nds);
+        return `<div class="cr"><b>${esc(nm(o))}</b> <span class="m">${esc(say(opDays(o, j.id)))}</span>${seg('ch|' + o + '|', t.ch[o])}${k.length ? `<div class="note"><p>Already on ${k.map(x => `${esc(job(x).name)} ${esc(say(by[x]))}`).join(' and ')}.</p><div class="seg">${[['both','Do both'],['off','Take off it']].map(([v, l]) => B('cl|' + o + '|' + v, (t.cl[o] || 'both') === v ? 'on' : '', l)).join('')}</div></div>` : ''}${ho.length ? `<div class="note"><p>Off (${esc(offWord(o, nds))}) ${esc(say(ho))}.</p></div>` : ''}</div>`;
+      }).join('')}` : '<p class="pad m">Nobody is named on this job, so there\u2019s no crew to move.</p>'),
+      B('okpush', 'go1' + (t.kind === 'off' ? ' red' : ''), p && !s ? 'Pick a new start day' : bad.length ? 'Pick another start day' : c.length && need ? 'Choose what happens to the crew' : t.kind === 'off' ? 'Cancel this job' : t.kind === 'hold' ? 'Put on hold' : `${s < rem(j)[0] ? 'Bring forward' : 'Push back'} to ${f2(s)}`, (p && !s) || bad.length || (c.length && need) || (p && s === rem(j)[0]) ? 'disabled' : '')];
+  }
+};
+function pickList(t){
+  const j = job(t.id), b = base(), q = (t.q || '').trim();
+  const l = ops().filter(o => t.sel.includes(o) || (q ? hit(nm(o) + ' ' + full(o), q) : regular(o))).filter(o => !opDays(o, j.id).length).map(o => [o, at(o, b).length ? 1 : isOff(o, b) ? 2 : 0]).sort((x, y) => x[1] - y[1]);
+  return l.map(([o]) => { const on = t.sel.includes(o); return B('tick|' + o, 'li', `<span><b>${esc(nm(o))}</b><span class="m">${esc(where(o, b))}</span></span><span class="ck ${on ? 'on' : ''}">${on ? ic(I.tick, 18) : ''}</span>`, `aria-pressed="${on}"`); }).join('') || '<p class="pad m">Nobody matches that.</p>';
+}
+/** The job's remaining days moved to start on s. Weekday jobs skip weekends and keep their number of days. */
+function shift(j, s){
+  const r = rem(j), a = r[0];
+  if (!r.some(we) && !we(s)) { let n = 0, x = a; while (x !== s) { const k = s > x ? 1 : -1; x = add(x, k); if (!we(x)) n += k; } const f = d => wshift(d, n); return { days:r.map(f), f }; }
+  const n = Math.round((D(s) - D(a)) / 864e5), f = d => add(d, n); return { days:r.map(f), f };
+}
+
+/* ---------- drawing ---------- */
+let shown = 0;
+function state(){ return failed ? '' : sending || Q.length ? 'Saving to the planner…' : savedAt ? 'Saved to the planner' : loading ? 'Reading the planner…' : ''; }
+function bars(){
+  return (failed ? `<div class="bar" role="alert">${failed.retry ? `<b>Not saved yet.</b> ${esc(failed.msg)}<br>${B('retry', '', 'Try again')}` : `<b>That change wasn\u2019t saved.</b> ${esc(failed.msg)} This page now shows what\u2019s on the planner.<br>${B('okfail', '', 'OK')}`}</div>` : '') +
+    (notes.length ? `<div class="bar ok">${notes.map(n => `<p>${esc(n)}</p>`).join('')}${B('oknote', '', 'OK')}</div>` : '') +
+    (loadErr && Z ? `<div class="bar">Couldn\u2019t refresh: ${esc(loadErr)}</div>` : '');
+}
+function draw(){
+  const m = $('td'); if (!m) { shut(); return; }
+  if (!Z) { m.innerHTML = '<h1>Today</h1>' + (loadErr ? `<div class="bar">${esc(loadErr)}<br>${B('reload', '', 'Try again')}</div>` : '<p class="m" style="padding:20px 0">Reading the planner…</p>'); drawSheet(); return; }
+  const tabs = [['board','Board'],['ops','Ops'],['jobs','Jobs'],['week','Week']], title = { board:U.day === T() ? 'Today, ' + f1(U.day) : f2(U.day), ops:'Operatives', jobs:'Jobs', week:'Week of ' + num(monday(U.day)) + ' ' + mon(monday(U.day)) };
+  m.innerHTML = `<div class="top"><h1>${title[U.tab]}</h1>${adm() ? B('undo', '', 'Undo', H.length ? '' : 'disabled') : ''}</div><div class="st" role="status">${state()}</div>${bars()}<nav aria-label="Today">${tabs.map(([k, l]) => B('tab|' + k, U.tab === k ? 'on' : '', l, U.tab === k ? 'aria-current="page"' : '')).join('')}${adm() ? B('form|', 'new', 'New job') : ''}</nav>${U.tab === 'jobs' ? '' : week()}<div class="cols ${U.tab === 'week' ? 'wide' : ''}"><div>${U.tab === 'board' ? board() : U.tab === 'week' ? `<div class="box">${grid()}</div><p class="m" style="padding:10px 2px">Tap a name to move them, or a job to change it. Yellow means nobody is named that day.</p>` : `<div class="box">${search(U.tab === 'ops' ? 'Find an operative' : 'Find a job')}<div id="tdls">${U.tab === 'ops' ? opsList() : jobsList()}</div></div>`}</div>${U.tab === 'week' ? '' : `<div class="tdside"><div class="box">${grid()}</div></div>`}</div>`;
+  drawSheet(); drawToast();
+}
+/** Redraw after a save or a refresh, without disturbing what's being typed or dragged. */
+function drawIf(){
+  if (S.view !== 'today' || !$('td') || g) return;
+  const a = document.activeElement, q = a && a.id, y = window.scrollY;
+  if (q === 'tdnn' || q === 'tdni' || q === 'tdpq') { const s = document.querySelector('#td .st'); if (s) s.textContent = state(); return; }
+  const p = q === 'tdq' ? a.selectionStart : 0;
+  draw();
+  if (q === 'tdq' && $('tdq')) { $('tdq').focus(); $('tdq').setSelectionRange(p, p); }
+  window.scrollTo(0, y);
+}
+function box(){
+  let b = $('tddrawer');
+  if (!b) { b = document.createElement('div'); b.id = 'tddrawer'; document.body.appendChild(b); const s = document.createElement('div'); s.id = 'tdts'; s.setAttribute('role', 'status'); document.body.appendChild(s); b.addEventListener('click', tap); s.addEventListener('click', tap); }
+  return b;
+}
+function shut(){ const b = $('tddrawer'); if (b) { b.className = ''; b.innerHTML = ''; $('tdts').innerHTML = ''; } shown = 0; document.body.style.overflow = ''; }
+function drawSheet(){
+  const b = box(), t = U.st[U.st.length - 1];
+  document.body.style.overflow = t ? 'hidden' : '';
+  if (!t || !Z) { b.className = ''; b.innerHTML = ''; shown = 0; return; }
+  const old = b.querySelector('.body'), sc = old && shown === t ? old.scrollTop : 0, [h, inner, f] = V[t.k](t);
+  b.className = 'open';
+  b.innerHTML = `<div class="sheet ${shown ? '' : 'up'}" role="dialog" aria-modal="true" aria-label="${h}"><div class="sh">${U.st.length > 1 ? B('back', 'ib back', ic(I.l), 'aria-label="Back"') : ''}<h2>${h}</h2>${B('close', 'ib', ic(I.x), 'aria-label="Close"')}</div><div class="body">${U.toast ? `<div class="done"><span>${esc(U.toast.msg)}</span>${U.toast.plain ? '' : B('undo', '', 'Undo')}</div>` : ''}${inner}</div>${f ? `<div class="act">${f}</div>` : ''}</div>`;
+  b.querySelector('.body').scrollTop = sc; shown = t;
+}
+function drawToast(){ if (!$('tdts')) return; const t = U.st.length || S.view !== 'today' ? null : U.toast; $('tdts').innerHTML = t ? `<div id="tdtoast">${esc(t.msg)}<div>${t.copy ? B('copy', '', 'Copy message') : ''}${t.plain ? '' : B('undo', '', 'Undo')}${B('hush', '', 'Close')}</div></div>` : ''; }
+
+/* ---------- taps ---------- */
+const top = () => U.st[U.st.length - 1], open = (t, fresh) => { if (fresh) U.st = []; U.st.push(t); U.toast = null; };
+const mk = o => { const d = (o.days || []).filter(okDay); return Object.assign({ k:'days', ops:[], mode:'move', part:'', b:base(), m:(d[0] || base()).slice(0, 7) }, o, { days:d }); };
+function next(q){ U.st = []; if (q && q.length) U.st = [{ k:'op', op:q[0].o, freed:q[0].ds, queue:q.slice(1) }]; }
+function needName(){ const n = $('tdnn'); n.focus(); n.placeholder = 'Type a name first'; n.style.borderColor = 'var(--red)'; document.querySelector('#tddrawer .body').scrollTop = 0; return 1; }
+const newId = () => 'N:' + Math.random().toString(36).slice(2, 12);
+const key = s => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, ''), clash = (n, id) => Z.jobs.find(j => j.id !== id && j.st === 'live' && key(j.name) === key(n));
+const act = {
+  tab(k){ U.tab = k; U.q = ''; U.toast = null; }, day(d){ U.day = d; U.all = false; }, wk(n){ U.day = add(U.day, +n); U.all = false; }, all(){ U.all = true; }, undo,
+  reload(){ loadErr = ''; load(); }, retry(){ failed = null; send(); }, okfail(){ failed = null; load(); }, oknote(){ notes = []; },
+  close(){ U.st = []; }, back(){ U.st.pop(); }, hush(){ U.toast = null; }, skip(){ next(top().queue); },
+  copy(){ const c = U.toast.copy; jpCopy(c, 'Message'); U.toast = null; },
+  page(id){ U.st = []; shut(); go('job', { id:id.slice(2) }); return 1; },
+  op(o){ open({ k:'op', op:o }, 1); }, opd(o, d){ U.day = d; open({ k:'op', op:o }, 1); }, job(id){ open({ k:'job', id }, 1); },
+  to(id){ const t = top(), f = t.freed; open(mk({ ops:[t.op], job:id === 'new' ? null : id, days:f ? [...f] : [base()], freed:f, queue:t.queue })); },
+  edit(o, id){ const h = opDays(o, id); open(mk({ ops:[o], job:id, days:[...h], had:h, edit:1 })); },
+  free(o){ open(mk({ ops:[o], free:1, days:at(o, base()).length ? [base()] : [] })); },
+  pick(id){ open({ k:'pick', id, sel:[] }, !U.st.length); },
+  tick(o){ const t = top(); t.sel = t.sel.includes(o) ? t.sel.filter(x => x !== o) : [...t.sel, o]; },
+  picked(){ const t = top(), r = rem(job(t.id)); open(mk({ ops:[...t.sel], job:t.id, days:r.length ? r : [base()] })); },
+  pre(i){ const t = top(); t.days = [...t.P[i]]; if (t.days[0]) t.m = t.days[0].slice(0, 7); },
+  cm(n){ const t = top(), [y, m] = t.m.split('-').map(Number); t.m = new Date(Date.UTC(y, m - 1 + +n, 1)).toISOString().slice(0, 7); },
+  mode(k){ top().mode = k; }, part(k){ top().part = k; },
+  ok(){
+    const t = top(); let id = t.job;
+    if (!id && !t.free) { if (!key(t.name || '')) return needName(); const c = clash(t.name); if (c) { id = c.id; } }
+    const w = who(t.ops), ds = uniq(t.days);
+    if (t.free) commit(() => { Z.A = Z.A.filter(a => !(t.ops.includes(a.o) && ds.includes(a.d))); }, `${w} back in the pool ${say(ds)}.`);
+    else {
+      const n = id ? job(id).name : t.name.trim();
+      commit(() => {
+        if (!id) { id = newId(); Z.jobs.push({ id, name:n, info:'', days:[], st:'live', hub:true }); }
+        if (t.edit) { Z.A = Z.A.filter(a => !(a.o === t.ops[0] && a.j === id && a.d >= T() && !ds.includes(a.d))); put(t.ops[0], id, ds.filter(d => !t.had.includes(d)), t.mode, t.part); }
+        else t.ops.forEach(o => put(o, id, ds, t.mode, t.part));
+      }, ds.length ? `${w}: ${n}, ${say(ds)}.` : `${w} is off ${n}.`, ds.length ? `${w}: you\u2019re at ${n} ${say(ds)}.` : null);
+    }
+    next(t.queue);
+  },
+  form(id){ const j = id && job(id), days = j ? (j.st === 'live' ? rem(j) : j.was || []) : [base()]; open(Object.assign(mk({ days:[...days] }), { k:'form', id:id || null, name:j ? j.name : '', info:j ? j.info : '' }), !U.st.length); },
+  okform(){
+    const t = top(), n = t.name.trim(), was = t.id && job(t.id);
+    if (!key(n)) return needName();
+    if (clash(n, t.id) && !(was && was.name === n)) { const f = $('tdnn'); f.value = t.name = ''; f.placeholder = 'There\u2019s already a job called that'; f.focus(); return 1; }
+    let id = t.id;
+    commit(() => {
+      if (!id) { id = newId(); Z.jobs.push({ id, name:n, info:t.info.trim(), days:uniq(t.days), st:'live', hub:true }); return; }
+      const j = job(id); if (j.hub) { j.name = n; j.info = t.info.trim(); }
+      j.days = uniq([...j.days.filter(d => d < T()), ...t.days]); j.st = 'live'; j.was = [];
+      Z.A = Z.A.filter(a => a.j !== id || a.d < T() || t.days.includes(a.d));
+    }, `${n} saved for ${say(t.days)}.`);
+    U.st = t.id ? [] : [{ k:'pick', id, sel:[] }];
+  },
+  push(id){ const j = job(id); if (!rem(j).length) return; open({ k:'push', kind:'push', id, days:[], m:rem(j)[0].slice(0, 7), ch:{}, cl:{} }, !U.st.length); },
+  cancel(id){ open({ k:'push', kind:'off', id, days:[], m:T().slice(0, 7), ch:{}, cl:{} }, !U.st.length); },
+  start(d){ const t = top(); t.kind = 'push'; t.days = [d]; t.m = d.slice(0, 7); },
+  hold(){ const t = top(); t.kind = t.kind === 'hold' ? 'push' : 'hold'; t.days = []; },
+  all1(k){ const t = top(); crew(t.id).forEach(o => { t.ch[o] = k; }); }, ch(o, k){ top().ch[o] = k; }, cl(o, k){ top().cl[o] = k; },
+  okpush(){
+    const t = top(), j0 = job(t.id), p = t.kind === 'push', nd = p && shift(j0, t.days[0]), q = crew(j0.id).filter(o => t.ch[o] === 're').map(o => ({ o, ds:opDays(o, j0.id) }));
+    commit(() => {
+      const j = job(t.id), old = Z.A.filter(a => a.j === j.id && a.d >= T()), r = rem(j);
+      Z.A = Z.A.filter(a => !old.includes(a)); j.days = j.days.filter(d => d < T());
+      if (p) { j.days = uniq([...j.days, ...nd.days]); old.filter(a => t.ch[a.o] === 'move').forEach(a => { const d = nd.f(a.d); if (t.cl[a.o] === 'off') Z.A = Z.A.filter(x => !(x.o === a.o && x.d === d && x.j !== j.id)); Z.A.push({ o:a.o, j:a.j, d, part:a.part }); }); }
+      else { j.st = t.kind; if (r.length) j.was = r; }
+    }, p ? `${j0.name} moved to ${say(nd.days)}.` : t.kind === 'hold' ? `${j0.name} is on hold.` : `${j0.name} is cancelled.`, p ? `${j0.name} has moved to ${say(nd.days)}.` : `${j0.name} is ${t.kind === 'hold' ? 'on hold, new date to follow' : 'cancelled'}.`);
+    next(q);
+  }
+};
+function tap(e){
+  const c = e.target.closest('[data-d]');
+  if (c) { if (e.detail === 0 && !c.disabled) { const d = c.dataset.d; pickDay(d); draw(); const b = document.querySelector(`#tddrawer [data-d="${d}"]`); if (b) b.focus(); } return; }
+  if (e.target.id === 'tddrawer') { U.st = []; draw(); return; }
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const x = b.dataset.a.split('|'), f = x.shift();
+  if (act[f] && !act[f](...x)) draw();
+}
+document.addEventListener('input', e => {
+  const t = top(), id = e.target.id;
+  if (id === 'tdq') { U.q = e.target.value; $('tdls').innerHTML = U.tab === 'ops' ? opsList() : jobsList(); }
+  else if (t && id === 'tdnn') t.name = e.target.value; else if (t && id === 'tdni') t.info = e.target.value;
+  else if (t && id === 'tdpq') { t.q = e.target.value; $('tdpl').innerHTML = pickList(t); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.view === 'today' && U.st.length) { U.st = []; draw(); } });
+
+/* ---------- tap or drag on the calendar ---------- */
+let g = null;
+function pickDay(d){ const t = top(); if (t.k === 'push') t.days = [d]; else t.days = t.days.includes(d) ? t.days.filter(x => x !== d) : uniq([...t.days, d]); }
+function paint(){
+  const t = top(), lo = g.a < g.z ? g.a : g.z, hi = g.a < g.z ? g.z : g.a, r = g.one ? [g.z] : span(lo, hi).filter(d => okDay(d) && (!we(d) || we(g.a) || we(g.z)));
+  t.days = g.one ? r : g.on ? uniq([...g.base, ...r]) : g.base.filter(d => !r.includes(d));
+  document.querySelectorAll('#tddrawer [data-d]').forEach(b => b.classList.toggle('sel', t.days.includes(b.dataset.d)));
+}
+document.addEventListener('pointerdown', e => {
+  const c = e.target.closest && e.target.closest('#tddrawer [data-d]'); if (!c || c.disabled || e.button > 0 || g) return;
+  const t = top(); g = { id:e.pointerId, a:c.dataset.d, z:c.dataset.d, base:[...t.days], on:!t.days.includes(c.dataset.d), one:t.k === 'push' }; paint();
+});
+document.addEventListener('pointermove', e => {
+  if (!g || e.pointerId !== g.id) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest('#tddrawer [data-d]');
+  if (c && !c.disabled && c.dataset.d !== g.z) { g.z = c.dataset.d; paint(); }
+});
+const end = e => { if (g && e.pointerId === g.id) { g = null; setTimeout(draw); } };
+document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+
+/* ---------- the page ---------- */
+VIEWS.today = {
+  enter(o){ want = o && (o.job || o.op) ? o : null; U.st = []; U.toast = null; if (Z) opened(); load(); },
+  render(){ return '<div id="td"></div>'; },
+  bind(){ $('td').addEventListener('click', tap); draw(); }
+};
+// leaving the page takes its panels with it (a save still running carries on)
+const realGo = window.go;
+window.go = function(v, o){ if (v !== 'today') { U.st = []; U.toast = null; shut(); } return realGo(v, o); };
+})();
+
+/* (preview data removed by pages/build.js) */
 </script>
 
 <style>
@@ -6100,7 +6673,7 @@ function hpTileLive(){
     var later = x.later.length ? '<p class="hp-later"><b>' + x.later.length + ' more later this week:</b> ' +
       esc(x.later.slice(0, 4).map(function(l){ return l.name + ' (' + hpDay(l.start).split(' ')[0] + ')'; }).join(' · ')) + (x.later.length > 4 ? ' …' : '') + '</p>' : '';
     var btns = '<div class="hp-btns">' + (x.live.length > HP_LIVE_SHOW || x.later.length > 4 ? '<button class="btn teal" onclick="hpLiveAll()">Show all</button>' : '') +
-      '<button class="btn ghost" onclick="go(\'jobs\')">Jobs</button></div>';
+      '<button class="btn teal" onclick="go(\'today\')">Move people</button><button class="btn ghost" onclick="go(\'jobs\')">Jobs</button></div>';
     body = nums + list + later + btns;
   }
   return '<div class="card hp-tile hp-live">' + head + body + '</div>';
@@ -6179,6 +6752,7 @@ HOME = {
     var first = personName(S.user.email).split(' ')[0];
     var today = new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' });
     var acts = [];
+    if (hpHas('planner')) acts.push('<button class="btn teal" onclick="go(\'today\')">Today</button>');
     if (hpHas('contacts')) acts.push('<button class="btn ghost" onclick="go(\'scan\')">Scan my inbox</button>');
     if (hpHas('pipeline')) acts.push('<button class="btn ghost" onclick="go(\'pipetenders\')">View tenders</button>');
     if (hpHas('hs')) acts.push('<button class="btn" onclick="go(\'ramsnew\')">Create RAMS</button>');
@@ -6240,13 +6814,15 @@ function hpReelStart(){
  *         and any time from the menu. Plain words, a few lines. Update both with every release.
  * The same file is copied to the TEST Hub, which shows "(TEST)" after the number. */
 var HUB_VERSION = {
-  number: 74,
-  date: '2026-12-15',
+  number: 75,
+  date: '2026-12-29',
   news: [
-    'The Hub should feel quicker: pages and lists load faster.',
-    'Each employee folder (FM2026 › HR › Employee files) is now sorted into <b>PPE</b> (with its <b>Signatures</b>), <b>Toolbox Talks</b> (with its <b>Signatures</b>) and <b>Driver forms</b> (with <b>Vehicle checks</b> and <b>Claims reports</b>). Files already there have been moved in.',
-    '<b>Driver forms</b>: new <b>Vehicle inspection / defect report</b>, six guides to read and sign, and the fleet insurance schedule. Vehicle checks have their own page under Drivers.',
-    'In <b>Send driver forms</b> nothing is ticked to start with: use <b>Select all</b> or tick what you need. Cancelled links no longer show anywhere.'
+    'New <b>Today</b> page under Jobs, with a button on Home, made for your phone: who is on which job, and who is free.',
+    '<b>Move people</b>: tap a name, pick a job or make a new one, then tap the days or drag across them. The planner sheet is updated for you.',
+    '<b>Push a job back</b>, put it on hold or cancel it, and choose what happens to each person: move with the job, reassign, or back to the pool. <b>Undo</b> takes back a change.',
+    'Names typed straight onto the planner sheet are kept, including on rows the Hub wrote.',
+    'Nobody is messaged automatically. Use <b>Copy message</b> to paste a move into WhatsApp.',
+    'Fixed: jobs made in the Hub now go onto the 2027 planner tabs, and <b>Live jobs today</b> reads them.'
   ]
 };
 </script>
@@ -6429,6 +7005,7 @@ var HUB_VERSION = {
   function everything(){
     L.quiet = true;
     try {
+      if (typeof TODAY !== 'undefined' && TODAY.refresh) TODAY.refresh();
       if (typeof J !== 'undefined' && J.data && typeof jobsLoad === 'function') jobsLoad();
       if (typeof PR !== 'undefined' && (PR.data || PR.error) && typeof projLoad === 'function') projLoad();
       if (typeof HP_LIVE !== 'undefined' && (HP_LIVE.data || HP_LIVE.error) && typeof hpLiveLoad === 'function') hpLiveLoad(true);
