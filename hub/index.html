@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<!-- Built by pages/build.js from hub/ on 2026-12-29T15:44:34.305Z. Do not edit here. -->
+<!-- Built by pages/build.js from hub/ on 2027-01-01T16:48:34.650Z. Do not edit here. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OptimalFM Hub">
 <meta name="theme-color" content="#313F7A">
-<script>window.HUB_BUILD = 'd7d804b7d2a6';</script>
+<script>window.HUB_BUILD = 'a67519ced084';</script>
 <base target="_top">
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -318,19 +318,50 @@ $('narrowBtn').addEventListener('click', function(){ navNarrow(!NAVSTATE.narrow)
 $('menuBtn').addEventListener('click', function(){ navMenu(!document.body.classList.contains('menuopen')); });
 navNarrow(NAVSTATE.narrow);
 navMenu(false);
-function go(v, opts){
+
+/* ---------- sections that load their data when they're first opened ----------
+ * LAZY[section id] = { views, ready(), load(done) }. Opening one of its pages waits for the data, then opens the
+ * page as usual, so the pages never have to cope with half of it. Home doesn't need any of these: it has its own
+ * short summary (homeData in Home.gs). If a load fails the page opens and says so; opening it again tries again. */
+var LAZY = {};
+function lazyReady(id){ return !LAZY[id] || LAZY[id].ready(); }
+function need(id, then){
+  var z = LAZY[id];
+  if (!z || z.ready() || roleIn(id) === 'None') { if (then) then(); return; }
+  z.wait = z.wait || [];
+  if (then) z.wait.push(then);
+  if (z.busy) return;
+  z.busy = true;
+  z.load(function(){
+    z.busy = false;
+    var w = z.wait; z.wait = [];
+    w.forEach(function(f){ f(); });
+  });
+}
+function lazyOf(v){ for (var id in LAZY) if (LAZY[id].views.indexOf(v) > -1) return id; return ''; }
+
+function go(v, opts, loaded){
   if (v !== 'home' && !VIEWS[v]) v = 'home';
-  S.view = v;
+  S.view = v; S.hold = null;
   Array.prototype.forEach.call(document.querySelectorAll('#nav li.it'), function(li){ li.classList.toggle('on', li.getAttribute('data-v') === v); });
   var g = navGroupOf(v);
   Array.prototype.forEach.call(document.querySelectorAll('#nav .gbox'), function(b){ b.classList.toggle('has', b.getAttribute('data-g') === g); });
   if (g) navToggleGroup(g, true);   // the section you're in is always open
   navMenu(false);
+  var sec = loaded ? '' : lazyOf(v);
+  if (sec && !lazyReady(sec) && roleIn(sec) !== 'None') {
+    var hold = S.hold = {};
+    render(); window.scrollTo(0, 0);
+    need(sec, function(){ if (S.hold === hold) go(v, opts, true); });   // unless they've gone somewhere else meanwhile
+    return;
+  }
   if (VIEWS[v] && VIEWS[v].enter) VIEWS[v].enter(opts || {});
   render();
   window.scrollTo(0, 0);
 }
 function render(){
+  if (S.stale) return;                                    // signed out: a late answer mustn't put anything back on the page
+  if (S.hold) { $('main').innerHTML = (navLabelOf(S.view) ? '<h1>' + esc(navLabelOf(S.view)) + '</h1>' : '') + '<div class="card empty">Loading…</div>'; return; }
   var v = S.view === 'home' ? HOME : VIEWS[S.view];
   $('main').innerHTML = v.render();
   if (v.bind) v.bind();
@@ -411,7 +442,7 @@ function speedList(){
 function speedNote(fn, total, server, ok){
   try {
     var l = speedList();
-    l.push([String(fn), Math.round(total), (typeof server === 'number') ? Math.round(server) : -1, Date.now(), ok ? 1 : 0]);
+    l.push([String(fn), Math.round(total), (typeof server === 'number') ? Math.round(server) : -1, Date.now(), ok ? 1 : 0, (window.HUB_VERSION || {}).number || 0]);
     if (l.length > 300) SPEED.list = l = l.slice(-300);
     localStorage.setItem(SPEED.key, JSON.stringify(l));
   } catch (e) {}
@@ -430,15 +461,74 @@ function kept(k){
   try { var v = localStorage.getItem(k); if (v !== null) return v; } catch (e) {}
   return Object.prototype.hasOwnProperty.call(AUTH.mem, k) ? AUTH.mem[k] : null;
 }
-function setToken(t){ AUTH.token = t || ''; keep(AUTH.key, t || null); }
+function setToken(t){
+  if ((t || '') !== AUTH.token || !t) copyClear();      // a copy never outlives the sign-in it was made under
+  AUTH.token = t || ''; keep(AUTH.key, t || null);
+}
+
+/* ---------- the last copy, kept on this device ----------
+ * What Home and Today last showed, so they can be on screen at once while the fresh data is fetched. They hold
+ * names and job details (never addresses, dates of birth, NI numbers or phone numbers), so a copy:
+ *   - belongs to one sign-in: signing out, the session ending, or anyone else signing in deletes it;
+ *   - is deleted once it's COPY.DAYS old;
+ *   - is always shown as a copy, with its time, and nothing on the planner can be changed from it (TodayUI). */
+var COPY = { pre:'ofmHubCopy_', DAYS:7 };
+function copyTag(){ return AUTH.token.slice(0, 12); }
+function copySave(name, data){
+  try {
+    // another tab may have signed out, or signed in as someone else: then this page's data isn't theirs to keep
+    if (!AUTH.token || S.stale || localStorage.getItem(AUTH.key) !== AUTH.token) return;
+    localStorage.setItem(COPY.pre + name, JSON.stringify({ t:copyTag(), at:Date.now(), data:data }));
+  } catch (e) { copyDrop(name); }                       // no room, or storage blocked: no copy
+}
+function copyLoad(name){
+  try {
+    var c = JSON.parse(localStorage.getItem(COPY.pre + name) || 'null');
+    if (c && c.data && AUTH.token && c.t === copyTag() && c.at <= Date.now() && Date.now() - c.at < COPY.DAYS * 864e5) return c;
+  } catch (e) {}
+  copyDrop(name);
+  return null;
+}
+function copyDrop(name){ try { localStorage.removeItem(COPY.pre + name); } catch (e) {} }
+function copyClear(){
+  try { Object.keys(localStorage).forEach(function(k){ if (k.indexOf(COPY.pre) === 0) localStorage.removeItem(k); }); } catch (e) {}
+}
+/** "14:05" today, otherwise "Mon 14:05". */
+function copyTime(at){
+  var d = new Date(at), t = d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
+  return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString('en-GB', { weekday:'short' }) + ' ' + t;
+}
 function isSignedOut(e){ return String((e && e.message) || e || '').indexOf('SIGNED_OUT') > -1; }
 
 function boot(){
   if (COMPANY && COMPANY.indexOf('<') < 0) S.org = COMPANY;
-  if (!serverOnline()) { call('hubInit', [{ lazyContacts: true }], start, failStart); return; }
+  if (!serverOnline()) { call('hubInit', [{}], start, failStart); return; }
   AUTH.token = kept(AUTH.key) || '';
-  if (AUTH.token) call('hubInit', [{ lazyContacts: true }], start, failStart); else noSession('');
+  if (!AUTH.token) { copyClear(); noSession(''); return; }
+  var c = copyLoad('start');
+  if (c) { S.copyAt = c.at; start(c.data); }             // open from the last copy; the server still checks the sign-in now
+  fetchStart();
 }
+function fetchStart(){ S.copyErr = ''; call('hubInit', [{ lazyContacts: true, lazyHs: true }], freshStart, failStart); }
+/** The server's answer: who this is and what they can see. */
+function freshStart(d){
+  var was = S.copyAt ? S.data : null;
+  copySave('start', { user:d.user, company:d.company, modules:d.modules, emailPrefix:d.emailPrefix, scannerUrl:d.scannerUrl, hubUrl:d.hubUrl });
+  S.copyAt = 0;
+  if (!was) { start(d); return; }
+  if (startKey(was) !== startKey(d)) {                   // their access has changed since the copy: open afresh
+    ['home', 'live', 'proj', 'today'].forEach(copyDrop);
+    location.reload(); return;
+  }
+  S.data = d; S.user = d.user;
+  readyNote('(Hub opened, ready to use)');
+  if (S.view === 'home') homeRedraw();
+}
+function startKey(d){
+  return JSON.stringify([d.user.email, !!d.user.owner, d.company, d.emailPrefix, d.scannerUrl, d.modules.map(function(m){ return [m.id, m.name, m.live, m.role]; })]);
+}
+/** Redraws Home without moving the page. */
+function homeRedraw(){ if (S.view !== 'home') return; var y = window.scrollY; render(); window.scrollTo(0, y); }
 /** No valid session: try the Google account this browser is signed into (laptops), otherwise ask for a code. */
 function noSession(note){
   // (Not from GitHub Pages: its calls carry no Google account, so there's nothing to recognise.)
@@ -454,7 +544,7 @@ function signedOut(){
   if (AUTH.out) return;
   AUTH.out = true;
   setToken('');
-  if (S.started) S.stale = true;
+  if (S.started) { S.stale = true; $('main').innerHTML = ''; $('nav').innerHTML = ''; $('me').innerHTML = ''; }
   noSession(S.started ? 'You\'ve been signed out. Please sign in again.' : '');
 }
 function signedIn(r){
@@ -465,7 +555,7 @@ function signedIn(r){
   }
   hideLogin();
   $('main').innerHTML = '<div class="loading">Loading the Hub…</div>';
-  call('hubInit', [{ lazyContacts: true }], start, failStart);
+  fetchStart();
 }
 function signOut(){
   var t = AUTH.token;
@@ -549,20 +639,31 @@ function showCode(email, msg){
   $('lback').onclick = function(){ showLogin('', email); };
 }
 
+/** How long from opening the Hub to now, once per page: the last copy on screen, then ready (page + sign-in check). */
+function readyNote(what){
+  S.noted = S.noted || {};
+  try { if (!S.noted[what] && window.performance && performance.now) { S.noted[what] = true; speedNote(what, performance.now(), null, true); } } catch (e) {}
+}
 function start(d){
   S.started = true;
-  // how long from opening the Hub to it being ready (page + sign-in check + first data)
-  try { if (!S.readyNoted && window.performance && performance.now) { S.readyNoted = true; speedNote('(Hub opened, ready to use)', performance.now(), null, true); } } catch (e) {}
+  readyNote(S.copyAt ? '(Hub opened, last copy showing)' : '(Hub opened, ready to use)');
   S.user = d.user; S.org = d.company; S.modules = d.modules; S.emailPrefix = d.emailPrefix; S.scannerUrl = d.scannerUrl;
   S.data = d;
   document.title = d.company + ' Hub';
   $('me').innerHTML = '<b>' + esc(personName(d.user.email)) + '</b>' + esc(d.user.email);
   S.modules.forEach(function(m){ if (VIEWS[m.id + 'Init']) VIEWS[m.id + 'Init'].init(d); });
   buildNav();
+  if (S.copyAt) hpFromCopy();
+  if (!(HP.asked || HP.loading)) hpLoad();                  // Home's summary, and the number on the bell, whatever page opens first
   go(INITIAL_VIEW && INITIAL_VIEW !== 'initialView' ? INITIAL_VIEW : 'home', { sort: INITIAL_SORT });
 }
 function failStart(e){
   if (AUTH.out) return;   // the sign-in page is showing
+  if (S.copyAt && !/have access/i.test((e && e.message) || '')) {   // no signal, or Google is busy: keep the copy up, and say so
+    S.copyErr = (e && e.message) || String(e);
+    homeRedraw(); return;
+  }
+  if (S.copyAt) { copyClear(); S.copyAt = 0; S.hold = null; S.view = ''; $('nav').innerHTML = ''; $('me').innerHTML = ''; }   // no longer allowed in
   $('main').innerHTML = '<div class="card">' + esc(e.message || e) +
     (serverOnline() ? '<p><button class="link" onclick="signOut()">Sign out</button></p>' : '') + '</div>';
 }
@@ -629,21 +730,14 @@ NAV.contacts = [
 
 VIEWS.contactsInit = { init: function(d){
   if (d.contacts) { C.list = d.contacts.list; C.types = d.contacts.types; C.loaded = true; return; }
-  // The Hub opens without the contacts (hubInit lazyContacts) and fetches them straight after, in the background
-  if (roleIn('contacts') === 'None') return;
   C.loaded = false;
+} };
+/* The contacts load when Clients or Companies is first opened, or a form wants to suggest them (LAZY in Hub.html). */
+LAZY.contacts = { views:['clients','companies'], ready:function(){ return !!C.loaded; }, load:function(done){
   call('contactsRefresh', [], function(x){
-    C.loaded = true;
-    if (!x || !x.list) return;
-    C.list = x.list; C.types = x.types || [];
-    if ($('mbg') && $('mbg').classList.contains('open')) return;          // a form is open: leave it alone
-    var typing = document.activeElement && document.activeElement.id === 'q';
-    if (S.view === 'clients' && typing && $('results')) drawResults();   // keep the search box as it is
-    else if (['home', 'clients', 'companies'].indexOf(S.view) > -1) render();
-  }, function(){
-    C.loaded = true;                                         // the error is already shown; the live check tries again
-    if (['home', 'clients', 'companies'].indexOf(S.view) > -1) render();
-  });
+    if (x && x.list) { C.list = x.list; C.types = x.types || []; C.loaded = true; C.error = ''; }
+    done();
+  }, function(e){ C.error = e.message || String(e); done(); });
 } };
 
 function cInitials(c){ var n = (c.name || c.email).replace(/[^A-Za-z ]/g,' ').trim().split(/\s+/); return ((n[0]||'?')[0] + (n.length > 1 ? n[n.length-1][0] : '')).toUpperCase(); }
@@ -715,7 +809,7 @@ function cFiltered(){
   return list;
 }
 function drawResults(){
-  if (C.loaded === false) { $('count').textContent = ''; $('results').innerHTML = '<div class="card empty">Loading contacts…</div>'; return; }
+  if (C.loaded === false) { $('count').textContent = ''; $('results').innerHTML = '<div class="card empty">' + (C.error ? esc(C.error) + ' <button class="link" onclick="go(\'clients\')">Try again</button>' : 'Loading contacts…') + '</div>'; return; }
   var list = cFiltered();
   $('count').textContent = list.length.toLocaleString() + ' of ' + C.list.length.toLocaleString();
   if (!list.length) { $('results').innerHTML = '<div class="card empty">No contacts match your search.</div>'; return; }
@@ -738,7 +832,7 @@ VIEWS.companies = {
       '<div class="toolbar"><div class="search">' + ICONS.search + '<input type="text" id="cq" placeholder="Search companies…"></div><span class="count" id="ccount"></span></div><div id="cos" class="grid cos"></div>';
   },
   bind: function(){
-    if (C.loaded === false) { $('cos').innerHTML = '<div class="card empty">Loading companies…</div>'; return; }
+    if (C.loaded === false) { $('cos').innerHTML = '<div class="card empty">' + (C.error ? esc(C.error) + ' <button class="link" onclick="go(\'companies\')">Try again</button>' : 'Loading companies…') + '</div>'; return; }
     var map = cCompanies(C.list);
     var names = Object.keys(map).sort(function(a,b){ return map[b].length - map[a].length || a.localeCompare(b); });
     function draw(q){
@@ -886,7 +980,7 @@ function copyText(t){ if (navigator.clipboard) navigator.clipboard.writeText(t).
 
 <script>
 /* ================= HEALTH & SAFETY ================= */
-var H = { ready:false, jobs:[], team:[], library:[], assessors:[], certs:[], problems:0, signingReady:false,
+var H = { loaded:false, ready:false, jobs:[], team:[], library:[], assessors:[], certs:[], problems:0, signingReady:false,
           q:'', status:'active', open:null, edit:null, form:null, libType:'', libQ:'', teamQ:'', showInactive:false, busy:false, pick:{} };
 
 var HS_ICONS = {
@@ -904,10 +998,13 @@ NAV.hs = [
 ];
 
 VIEWS.hsInit = { init: function(d){ if (d.hs) hsLoad(d.hs); } };
+LAZY.hs = { views:['hs','rams','ramsnew','library','team'], ready:function(){ return !!H.loaded; }, load:function(done){
+  call('hsRefresh', [], function(x){ hsLoad(x); done(); }, function(e){ H.error = e.message || String(e); done(); });
+} };
 function hsLoad(x){
   if (!x) return;
   if (x.error) { H.error = x.error; return; }
-  H.error = '';
+  H.error = ''; H.loaded = true;
   ['ready','jobs','team','library','assessors','certs','problems','signingReady','projects'].forEach(function(k){ H[k] = x[k]; });
 }
 function hsAdmin(){ return roleIn('hs') === 'Admin'; }
@@ -1126,16 +1223,18 @@ function doAddOps(){
 function emailClient(){
   var j = hsJob(H.open);
   var word = (j.client || '').toLowerCase().split(/\s+/)[0] || '#';
-  var sugg = (typeof C !== 'undefined' ? C.list : []).filter(function(c){ return (c.company || '').toLowerCase().indexOf(word) > -1 || c.email.split('@')[1].indexOf(word) > -1; }).slice(0, 30);
+  var sugg = function(){ return (typeof C !== 'undefined' ? C.list : []).filter(function(c){ return (c.company || '').toLowerCase().indexOf(word) > -1 || (c.email.split('@')[1] || '').indexOf(word) > -1; }).slice(0, 30)
+    .map(function(c){ return '<option value="' + esc(c.email) + '">' + esc(c.name || '') + '</option>'; }).join(''); };
   var me = personName(S.user.email).split(' ')[0];
   var msg = 'Hello,\n\nPlease find attached the RAMS for ' + j.name + ' (' + j.site + ').\n\nKind regards,\n' + me + '\n' + S.org;
   showModal('Email Client RAMS',
-    '<div class="field"><label>To</label><input type="text" id="ecTo" list="ecList" placeholder="client@example.com"><datalist id="ecList">' + sugg.map(function(c){ return '<option value="' + esc(c.email) + '">' + esc(c.name || '') + '</option>'; }).join('') + '</datalist></div>' +
+    '<div class="field"><label>To</label><input type="text" id="ecTo" list="ecList" placeholder="client@example.com"><datalist id="ecList">' + sugg() + '</datalist></div>' +
     '<div class="field"><label>CC (optional)</label><input type="text" id="ecCc"></div>' +
     '<div class="field"><label>Subject</label><input type="text" id="ecSub" value="' + esc(S.emailPrefix + 'RAMS – ' + j.name) + '"></div>' +
     '<div class="field"><label>Message</label><textarea id="ecMsg" style="min-height:140px">' + esc(msg) + '</textarea></div>' +
     '<div class="small muted">The unsigned Client RAMS PDF is attached. It\'s sent through the ' + esc(S.org) + ' Hub; replies come to you.</div>',
     '<button class="btn ghost" onclick="closeModal()">Cancel</button><button class="btn teal" id="ecGo" onclick="doEmailClient()">Send</button>');
+  if (!lazyReady('contacts')) need('contacts', function(){ if ($('ecList')) $('ecList').innerHTML = sugg(); });   // suggestions from the client directory
 }
 function doEmailClient(){
   $('ecGo').disabled = true; $('ecGo').textContent = 'Sending…';
@@ -1457,13 +1556,11 @@ NAV.pipeline = [
   { v:'pipefilters', label:'Filters',           icon:PIPE_ICONS.filt,  blurb:'CPV codes and keywords' }
 ];
 
-/* Loads with the page if the Hub sends it, otherwise fetches it after the page opens. */
-VIEWS.pipelineInit = { init: function(d){
-  if (d && d.pipeline) { pipeLoad(d.pipeline); return; }
-  if (roleIn('pipeline') && roleIn('pipeline') !== 'None') pipeFetch();
-}};
-function pipeFetch(msg){
-  call('pipeRefresh', [], function(x){ pipeLoad(x); pipeRedraw(); if (msg) toast(msg); }, function(e){ P.error = e.message || String(e); P.loaded = true; pipeRedraw(); });
+/* The 12 months of notices load when a Pipeline page is first opened (LAZY in Hub.html). */
+LAZY.pipeline = { views:['pipe','pipetenders','pipeawards','pipefilters'], ready:function(){ return P.loaded && !P.error; }, load:function(done){ pipeFetch('', done); } };
+function pipeFetch(msg, done){
+  call('pipeRefresh', [], function(x){ pipeLoad(x); pipeRedraw(); if (msg) toast(msg); if (done) done(); },
+    function(e){ P.error = e.message || String(e); P.loaded = true; pipeRedraw(); if (done) done(); });
 }
 function pipeLoad(x){
   if (!x) return;
@@ -1721,10 +1818,11 @@ NAV.staff = [ { v:'staff', label:'Staff', icon:STAFF_ICONS.people, blurb:'Profil
               { v:'management', label:'Management', icon:STAFF_ICONS.people, blurb:'The management team' },
               { v:'holidays', label:'Holidays', icon:STAFF_ICONS.cal, blurb:'Who\'s off, by payroll month' } ];
 
-VIEWS.staffInit = { init: function(){ if (roleIn('staff') && roleIn('staff') !== 'None') staffFetch(); } };
-function staffFetch(msg){
-  call('staffData', [], function(x){ staffLoad(x); staffRedraw(); if (msg) toast(msg); },
-    function(e){ T.error = e.message || String(e); T.loaded = true; staffRedraw(); });
+/* The staff list loads when a Staff page is first opened (LAZY in Hub.html). */
+LAZY.staff = { views:['staff','management','staffp','holidays','attendance'], ready:function(){ return T.loaded && !T.error; }, load:function(done){ staffFetch('', done); } };
+function staffFetch(msg, done){
+  call('staffData', [], function(x){ staffLoad(x); staffRedraw(); if (msg) toast(msg); if (done) done(); },
+    function(e){ T.error = e.message || String(e); T.loaded = true; staffRedraw(); if (done) done(); });
 }
 function staffLoad(x){
   if (!x) return;
@@ -1754,10 +1852,11 @@ function staffNotice(){
 
 /* ---------- home widget ---------- */
 VIEWS.staffHome = { render: function(){
-  if (!T.loaded || T.error) return '';
-  var act = T.people.filter(function(p){ return p.status === 'Active'; });
+  var x = T.loaded && !T.error ? T : typeof hpPart === 'function' ? hpPart('staff') : null;   // the staff list if it's been opened, otherwise Home's summary
+  if (!x || x.error) return '';
+  var act = x.people.filter(function(p){ return p.status === 'Active'; });
   var count = function(r){ return act.filter(function(p){ return p.roles.indexOf(r) > -1; }).length; };
-  var bits = T.roles.map(function(r){ var n = count(r); return n ? n + ' ' + r.toLowerCase() + (n === 1 ? '' : 's') : ''; }).filter(Boolean).slice(0, 4);
+  var bits = x.roles.map(function(r){ var n = count(r); return n ? n + ' ' + r.toLowerCase() + (n === 1 ? '' : 's') : ''; }).filter(Boolean).slice(0, 4);
   if (typeof hpTile === 'function') {
     var lv = act.filter(function(p){ return p.start && daysAgo(p.start) <= 30 && daysAgo(p.start) >= 0; }).length;
     return hpTile(STAFF_ICONS.people, 'Staff', [[act.length, 'active staff'], [lv, 'started in the last 30 days']],
@@ -2295,7 +2394,7 @@ VIEWS.starters = {
 function nsEdit(id){
   var s = id ? nsFind(id) : { first:'', surname:'', phone:'', email:'', position:'', department:'', rate:'', start:'', docs:NS.data.order.slice(1) };
   var f = function(label, key, type, ph){ return '<div class="field"><label>' + label + '</label><input type="' + (type || 'text') + '" id="ns_' + key + '" value="' + esc(s[key] || '') + '" placeholder="' + esc(ph || '') + '"></div>'; };
-  var roles = (typeof T !== 'undefined' && T.roles) || [];
+  var roles = (typeof T !== 'undefined' && T.loaded && !T.error ? T.roles : (hpPart('staff') || {}).roles) || [];   // the staff list if it's been opened, otherwise from Home's summary
   openStaffDrawer(staffHead(id ? 'Change details' : 'New starter', id ? nsName(s) : 'They get a personal link to fill in and sign their start forms') + '<div class="db">' +
     '<div class="sgrid">' + f('First name', 'first') + f('Surname', 'surname') + '</div>' +
     '<div class="sgrid">' + f('Mobile (for WhatsApp)', 'phone', 'tel', 'e.g. 07700 900123') + f('Email', 'email', 'email') + '</div>' +
@@ -3120,7 +3219,7 @@ function certImportRun(){
 }
 
 /* ================= EXPIRY ALERTS (Staff Phase 3b) ================= */
-var CAL = { list:null, soon:null, error:'', showDone:false };
+var CAL = { list:null, soon:null, count:0, error:'', showDone:false };
 var CAL_BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
 function calAdmin(){ return roleIn('staff') === 'Admin'; }
 function calIn(n){ return n < 0 ? 'expired' : n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days'; }
@@ -3129,7 +3228,6 @@ function calIn(n){ return n < 0 ? 'expired' : n === 0 ? 'today' : n === 1 ? 'tom
 var CAL_BASE_INIT = VIEWS.staffInit;
 VIEWS.staffInit = { init: function(d){
   if (CAL_BASE_INIT && CAL_BASE_INIT.init) CAL_BASE_INIT.init(d);
-  calSoonLoad();
   if (!calAdmin()) return;
   if (NAV.staff && !NAV.staff.some(function(n){ return n.v === 'certalerts'; }))
     NAV.staff.push({ v:'certalerts', label:'Cert alerts', icon:CAL_BELL, blurb:'Certificates about to expire (Admins)' });
@@ -3140,13 +3238,12 @@ VIEWS.staffInit = { init: function(d){
     var side = document.querySelector('.side'), menu = $('menuBtn');
     side.insertBefore(b, menu);
   }
-  calBell();
-  calListLoad();
+  calBell();   // its number comes with Home's summary (hpLoad); the alerts page loads the list
 }};
 
 function calBell(){
   var b = $('bellBtn'); if (!b) return;
-  var n = CAL.list && CAL.list.open ? CAL.list.open.length : 0;
+  var n = CAL.list && CAL.list.open ? CAL.list.open.length : (CAL.count || 0);
   b.innerHTML = CAL_BELL + (n ? '<span class="bn">' + (n > 99 ? '99+' : n) + '</span>' : '');
   b.title = n ? n + ' certificate alert' + (n === 1 ? '' : 's') : 'Certificate alerts';
 }
@@ -3467,7 +3564,8 @@ VIEWS.jobs = {
 
 /* ---------- one job ---------- */
 VIEWS.job = {
-  enter: function(o){ if (o && o.id) J.open = o.id; if (!J.data) jobsLoad(); if (typeof eqJobLoad === 'function') eqJobLoad(J.open); },
+  enter: function(o){ if (o && o.id) J.open = o.id; if (!J.data) jobsLoad(); if (typeof eqJobLoad === 'function') eqJobLoad(J.open);
+    if (!lazyReady('hs')) need('hs', function(){ if (S.view === 'job') render(); }); },   // for the RAMS card
   render: function(){
     var back = '<a class="link sback" href="#" onclick="go(\'jobs\');return false">&larr; Jobs</a>';
     if (J.error) return back + '<div class="warn">' + esc(J.error) + '</div>';
@@ -3538,6 +3636,7 @@ function jobRamsRow(r, act){
 function jobRamsCard(j){
   var x = J.data, ids = j.rams || [];
   var h = '<div class="card"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">RAMS<span style="flex:1"></span>';
+  if (!lazyReady('hs') && roleIn('hs') !== 'None') return h + '</h3><div class="muted small">' + (H.error ? esc(H.error) : 'Loading RAMS…') + '</div></div>';
   if (!jobHasHs()) return h + '</h3><div class="muted small">' + (ids.length ? ids.length + (ids.length === 1 ? ' RAMS is' : ' RAMS are') + ' linked to this job. You need Health &amp; Safety access to open them.' : 'No RAMS linked to this job.') + '</div></div>';
   h += (x.admin && H.jobs.length ? '<button class="btn ghost xs" style="white-space:nowrap" onclick="jobRamsPick()">Link a RAMS</button>' : '') +
     (x.admin ? '<button class="btn teal xs" style="white-space:nowrap" onclick="jobRamsNew()">+ Create RAMS</button>' : '') + '</h3>';
@@ -3594,13 +3693,16 @@ function jobEdit(id, pre){
   var j = id ? jobFind(id) : { client:'', name:'', type:'Project', address:'', postcode:'', from:jobToday(), to:jobToday(), start:'', finish:'', contactName:'', contactPhone:'', notes:'' };
   if (!id && pre) { j = Object.assign({}, j, pre); if (!j.from) j.from = jobToday(); if (!j.to) j.to = j.from; }
   var f = function(label, key, type, ph){ return '<div class="field"><label>' + label + '</label><input type="' + (type || 'text') + '" id="jf_' + key + '" value="' + esc(j[key] || '') + '" placeholder="' + esc(ph || '') + '"></div>'; };
-  var clients = {};
-  J.data.jobs.forEach(function(x){ if (x.client) clients[x.client] = 1; });
-  if (typeof C !== 'undefined' && C.list) C.list.forEach(function(c){ if (c.company) clients[c.company] = 1; });
+  var clientOpts = function(){
+    var clients = {};
+    J.data.jobs.forEach(function(x){ if (x.client) clients[x.client] = 1; });
+    if (typeof C !== 'undefined' && C.list) C.list.forEach(function(c){ if (c.company) clients[c.company] = 1; });
+    return Object.keys(clients).sort().map(function(c){ return '<option value="' + esc(c) + '">'; }).join('');
+  };
   openStaffDrawer(staffHead(id ? 'Edit job' : 'Create a job', id ? j.name : (pre ? 'Filled in from the planner. Check it, then save.' : 'Written onto the Division Planner when you save')) +
     '<div class="db">' +
     '<div class="field"><label>Client</label><input type="text" id="jf_client" list="jfclients" value="' + esc(j.client) + '" placeholder="e.g. BAM"><datalist id="jfclients">' +
-      Object.keys(clients).sort().map(function(c){ return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></div>' +
+      clientOpts() + '</datalist></div>' +
     f('Job name (as it shows on the planner)', 'name', 'text', 'e.g. Chryston High School') +
     '<div class="field"><label>Type</label><select id="jf_type">' + J.data.types.map(function(t){ return '<option' + (t === j.type ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>' +
     f('Site address', 'address', 'text', 'e.g. Main Street, Chryston') +
@@ -3614,6 +3716,10 @@ function jobEdit(id, pre){
     '<div class="error hide" id="serr"></div></div>' +
     '<div class="df"><button class="btn ghost" onclick="closeStaffDrawer()">Cancel</button><button class="btn teal" id="jsave">' + (id ? 'Save' : 'Create job') + '</button></div>');
   jobContactBind();
+  if (!lazyReady('contacts')) need('contacts', function(){                    // companies and site contacts from the client directory
+    if ($('jfclients')) $('jfclients').innerHTML = clientOpts();
+    if ($('jf_contactName') && jobContacts().length) $('jf_contactName').placeholder = 'Start typing a name from the client directory';
+  });
   $('jsave').onclick = function(){
     var v = function(k){ return $('jf_' + k).value; };
     staffBusy('jsave', 'Saving… (updating the planner)');
@@ -4086,14 +4192,19 @@ function projAdmin(){ return typeof roleIn === 'function' && roleIn('planner') =
 function projLoad(){
   if (PR.loading) return;
   PR.loading = true;
-  call('projData', [], function(x){ PR.data = x; PR.error = ''; PR.loading = false; projRerender(); },
+  call('projData', [], function(x){ PR.data = x; PR.error = ''; PR.loading = false; projKeep(x); projRerender(); },
     function(e){ PR.error = e.message || String(e); PR.loading = false; projRerender(); });
 }
-function projRerender(){ if (S.view === 'projdp' || S.view === 'projclean' || S.view === 'jobs' || S.view === 'home') render(); }
+function projRerender(){ if (S.view === 'projdp' || S.view === 'projclean' || S.view === 'jobs') render(); else homeRedraw(); }
+/** The last copy for Home's "needs your attention": only the projects it lists. */
+function projKeep(x){
+  copySave('proj', x.lists.map(function(l){ return { id:l.id, label:l.label, rows:(l.rows || []).filter(function(p){ return p.alert; }).map(function(p){
+    return { key:p.key, name:p.name, start:p.start, end:p.end, started:p.started, status:p.status, missing:p.missing, jobId:p.jobId, alert:true }; }) }; }));
+}
 function projList(id){ return PR.data ? PR.data.lists.filter(function(l){ return l.id === id; })[0] : null; }
 function projFind(key){ var l = PR.data && projList(key.split('|')[0]); return l ? l.rows.filter(function(p){ return p.key === key; })[0] : null; }
 function projAlerts(id){ var l = projList(id); return l ? l.rows.filter(function(p){ return p.alert; }) : []; }
-function projDays(iso){ return Math.round((new Date(iso + 'T12:00:00') - new Date(PR.data.today + 'T12:00:00')) / 864e5); }
+function projDays(iso){ return Math.round((new Date(iso + 'T12:00:00') - new Date((PR.data ? PR.data.today : jobToday()) + 'T12:00:00')) / 864e5); }
 function projWhen(p){
   if (!p.start) return '';
   if (p.started) return 'started ' + staffDay(p.start);
@@ -4225,13 +4336,13 @@ function projUnlink(key){
 /* ---------- Home: needs your attention ---------- */
 function projAttention(){
   if (!projAdmin()) return [];
-  if (!PR.data) { if (!PR.error) projLoad(); return []; }
-  var out = [];
-  PR.data.lists.forEach(function(l){
+  if (!PR.data && !PR.error) projLoad();
+  var out = [], lists = PR.data ? PR.data.lists : (HP.proj || []);      // until it's read: the last copy
+  lists.forEach(function(l){
     l.rows.filter(function(p){ return p.alert; }).sort(function(a, b){ return a.start.localeCompare(b.start); }).forEach(function(p){
       var what = p.status === 'notcreated' ? 'has no job yet' : p.status === 'nocrew' ? 'has no crew' : 'is short of crew';
       var sub = [l.label, jobRange(p.start, p.end), p.missing.length ? 'not done: ' + p.missing.join(', ') : ''].filter(Boolean).join(' · ');
-      var act = p.jobId ? 'go(\'job\',{id:\'' + projJs(p.jobId) + '\'})' : 'go(\'' + PR_VIEWS[l.id] + '\');projCreate(\'' + projJs(p.key) + '\')';
+      var act = p.jobId ? 'go(\'job\',{id:\'' + projJs(p.jobId) + '\'})' : 'go(\'' + PR_VIEWS[l.id] + '\')' + (PR.data ? ';projCreate(\'' + projJs(p.key) + '\')' : '');
       out.push({ at:p.start, html: hpRow('Project', 'tender', esc(p.name.trim()) + ' ' + esc(projWhen(p)) + ' and ' + what, esc(sub), p.jobId ? 'Staff it' : 'Create job', act) });
     });
   });
@@ -4771,6 +4882,8 @@ function wkChange(op, name){
   :is(#td,#tddrawer) .top button{height:44px;padding:0 14px;border-radius:22px;background:var(--navy-soft);color:var(--navy);font-weight:600;font-size:15px}
   :is(#td,#tddrawer) .top button:disabled{opacity:.45;cursor:default}
   :is(#td,#tddrawer) .st{font-size:13px;color:var(--mute);min-height:19px}
+  :is(#td,#tddrawer) .st.cp{color:#8a5a00;font-weight:600}
+  :is(#td,#tddrawer) .pb:disabled,:is(#td,#tddrawer) .chip.add:disabled,:is(#td,#tddrawer) nav .new:disabled{opacity:.45;cursor:default}
   :is(#td,#tddrawer) .bar{background:#fbeaea;border:1px solid #efc4c4;color:#8b2525;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:15px}
   :is(#td,#tddrawer) .bar.ok{background:var(--wn);border-color:#f0d9a6;color:#6b4700}
   :is(#td,#tddrawer) .bar button{height:40px;font-weight:700;text-decoration:underline;margin-right:16px}
@@ -4883,7 +4996,9 @@ function wkChange(op, name){
  * Tap a person to move them, tap or drag days on a calendar, push a job back, hold or cancel it. Each change shows at once
  * and is saved in the background, one at a time in order (Today.js todaySave); the planner sheet follows. If a save fails
  * the page says so and shows what's really on the planner. Undo sends the opposite change, so it never undoes what the
- * office typed on the sheet meanwhile. Nobody is messaged: Copy message is there to paste. */
+ * office typed on the sheet meanwhile. Nobody is messaged: Copy message is there to paste.
+ * The page opens with the last copy kept on this device (copySave in Hub.html) while it reads the planner. The copy
+ * is for looking at: it says it's a copy, and nothing can be changed until the planner has been read. */
 ICONS.today = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 15l3 3 5-6"/></svg>';
 (function(){
   var was = VIEWS.plannerInit && VIEWS.plannerInit.init;
@@ -4900,7 +5015,7 @@ var TODAY = {};
 'use strict';
 const DN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const ML = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-let Z = null, H = [], Q = [], P = {}, NOT = {}, sending = false, loading = false, loadErr = '', failed = null, notes = [], savedAt = 0, want = null, ver = 0;
+let Z = null, H = [], Q = [], P = {}, NOT = {}, sending = false, loading = false, loadErr = '', failed = null, notes = [], savedAt = 0, want = null, ver = 0, copied = 0;     // copied: the time of the device's copy, while that's what is showing
 const U = { tab:'board', day:'', q:'', st:[], toast:null, all:false, was:'' };
 
 /* ---------- dates: plain yyyy-mm-dd ---------- */
@@ -4921,7 +5036,7 @@ function say(ds){
 const wshift = (s, n) => { while (n) { s = add(s, n > 0 ? 1 : -1); if (!we(s)) n -= Math.sign(n); } return s; };
 
 /* ---------- reading the plan ---------- */
-const adm = () => !!(Z && Z.admin), nm = o => (P[o] || {}).short || o.replace(/^n:/, ''), full = o => (P[o] || {}).name || nm(o);
+const edits = () => !!(Z && Z.admin), adm = () => edits() && !copied, nm = o => (P[o] || {}).short || o.replace(/^n:/, ''), full = o => (P[o] || {}).name || nm(o);
 const job = id => Z.jobs.find(j => j.id === id), at = (o, d) => Z.A.filter(a => a.o === o && a.d === d), offOn = (o, d) => (Z.off[o] || {})[d] || '', isOff = (o, d) => !!offOn(o, d);
 const crewOn = (id, d) => Z.A.filter(a => a.j === id && a.d === d).sort((a, b) => nm(a.o).localeCompare(nm(b.o))), rem = j => j.days.filter(d => d >= T()), opDays = (o, id) => uniq(Z.A.filter(a => a.o === o && a.j === id && a.d >= T()).map(a => a.d));
 const crew = id => uniq(Z.A.filter(a => a.j === id && a.d >= T()).map(a => a.o)).sort((a, b) => nm(a).localeCompare(nm(b)));
@@ -4966,6 +5081,7 @@ function apply(s, d){
 }
 const opid = () => 'op-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 function commit(fn, msg, copy){
+  if (copied) { toastUp('Wait until the planner has been read.', null, true); return; }
   const old = JSON.parse(JSON.stringify({ jobs:Z.jobs, A:Z.A }));
   fn();
   const d = diffOf(old, Z), back = diffOf(Z, old);
@@ -4994,8 +5110,10 @@ function put(o, id, ds, mode, part){
 let tm; function toastUp(msg, copy, plain){ U.toast = { msg, copy, plain }; clearTimeout(tm); tm = setTimeout(() => { U.toast = null; drawToast(); }, 9000); }
 
 /* ---------- loading and saving ---------- */
-function adopt(x){
-  ver++;
+function adopt(x, copyAt){
+  ver++; copied = copyAt || 0;
+  if (!copied) copySave('today', Object.assign({}, x, { ids:undefined, notes:undefined }));       // what the planner says, before any change still waiting
+
   Z = x; P = {}; NOT = {};
   x.people.forEach(p => { P[p.id] = p; });
   x.noDay.forEach(d => { NOT[d] = 1; });
@@ -5004,12 +5122,20 @@ function adopt(x){
   Q.forEach(q => apply(Z, q));
   U.st = U.st.filter(t => !((t.id && t.k !== 'days' && !job(t.id)) || (t.job && !job(t.job))));
 }
+/** First time on this page since the Hub was opened: the last copy, if it's recent enough to cover today. */
+function fromCopy(){
+  const c = copyLoad('today'), t = jobToday();
+  if (!c || !Array.isArray(c.data.jobs) || t < c.data.today || t > c.data.to) return;
+  c.data.today = t;
+  adopt(c.data, c.at);
+  speedNote('(Today opened, last copy showing)', Date.now() - entered, null, true);
+}
 function load(){
   if (loading || sending || Q.length) return;
   loading = true; const mine = ver;
   call('todayData', [], x => {
     loading = false; loadErr = '';
-    if (!x || sending || Q.length || mine !== ver || (Z && (U.st.length || g))) { drawIf(); return; }
+    if (!x || sending || Q.length || mine !== ver || (Z && !copied && (U.st.length || g))) { drawIf(); return; }
     adopt(x); opened(); drawIf();
   }, e => { loading = false; loadErr = e.message || String(e); drawIf(); });
 }
@@ -5036,18 +5162,19 @@ function send(){
 }
 /** The other Jobs pages and the Home tile read again next time they're opened. */
 function stale(){
+  copyDrop('live');
   if (typeof HP_LIVE !== 'undefined' && S.view !== 'home') HP_LIVE.data = null;
   if (typeof J !== 'undefined' && J.data) { if (S.view === 'job' || S.view === 'jobs') jobsLoad(); else J.data = null; }
 }
 function opened(){
   if (!want || !Z) return;
   const w = want; want = null;
-  if (w.job) { if (job(w.job)) U.st = [{ k:'job', id:w.job }]; else toastUp('That job has no days from last week onwards, so it isn\u2019t shown here.', null, true); }
-  if (w.op) { if (P[w.op]) U.st = [{ k:'op', op:w.op }]; }
+  if (w.job) { if (job(w.job)) U.st = [{ k:'job', id:w.job }]; else if (copied) want = w; else toastUp('That job has no days from last week onwards, so it isn\u2019t shown here.', null, true); }
+  if (w.op) { if (P[w.op]) U.st = [{ k:'op', op:w.op }]; else if (copied) want = w; }
 }
 TODAY.refresh = () => { if (Z) load(); };
 window.addEventListener('beforeunload', e => { if (Q.length) { e.preventDefault(); e.returnValue = ''; } });
-setInterval(() => { if (S.view === 'today' && Z && !document.hidden && !U.st.length && !g && !failed) load(); }, 120000);
+setInterval(() => { if (S.view === 'today' && Z && !document.hidden && (copied || !U.st.length) && !g && !failed) load(); }, 120000);
 
 /* ---------- drawing helpers ---------- */
 const ic = (p, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
@@ -5066,11 +5193,11 @@ function week(){
 const unnamed = (j, d) => j.days.includes(d) && !crewOn(j.id, d).length;
 function board(){
   const d = U.day, js = Z.jobs.filter(j => (j.st === 'live' && j.days.includes(d)) || crewOn(j.id, d).length), list = ops().filter(o => regular(o) && !P[o].typed);
-  const free = list.filter(o => !at(o, d).length && !isOff(o, d)), off = list.filter(o => isOff(o, d) && !at(o, d).length), show = U.all ? free : free.slice(0, 12), edit = adm() && d >= T();
+  const free = list.filter(o => !at(o, d).length && !isOff(o, d)), off = list.filter(o => isOff(o, d) && !at(o, d).length), show = U.all ? free : free.slice(0, 12), edit = edits() && d >= T(), no = copied ? 'disabled' : '';
   return `<div class="box"><section class="pool"><h2>${free.length ? `Free ${d === T() ? 'today' : 'on ' + f1(d)}: ${free.length}` : 'Nobody is free'}</h2><div class="chips">${show.map(o => B('op|' + o, 'chip', esc(nm(o)))).join('')}${free.length > show.length ? B('all', 'chip more', `Show all ${free.length}`) : ''}${(U.all || free.length <= 12) ? off.map(o => B('op|' + o, 'chip off', `${esc(nm(o))} <small>${esc(offOn(o, d).toLowerCase())}</small>`)).join('') : ''}</div></section>` +
     (js.map(j => {
       const c = crewOn(j.id, d);
-      return `<section class="job"><div class="row">${B('job|' + j.id, '', `<h2>${esc(j.name)}</h2>${j.info ? `<span class="m">${esc(j.info)}</span>` : ''}`)}${edit ? B('push|' + j.id, 'pb', 'Push back') : ''}</div>${c.length ? '' : '<span class="tag">Nobody named on this job</span>'}<div class="chips">${c.map(a => B('op|' + a.o, 'chip', esc(nm(a.o)) + (a.part ? ` <small>${a.part}</small>` : ''))).join('')}${edit ? B('pick|' + j.id, 'chip add', ic(I.plus, 18) + 'Add') : ''}</div></section>`;
+      return `<section class="job"><div class="row">${B('job|' + j.id, '', `<h2>${esc(j.name)}</h2>${j.info ? `<span class="m">${esc(j.info)}</span>` : ''}`)}${edit ? B('push|' + j.id, 'pb', 'Push back', no) : ''}</div>${c.length ? '' : '<span class="tag">Nobody named on this job</span>'}<div class="chips">${c.map(a => B('op|' + a.o, 'chip', esc(nm(a.o)) + (a.part ? ` <small>${a.part}</small>` : ''))).join('')}${edit ? B('pick|' + j.id, 'chip add', ic(I.plus, 18) + 'Add', no) : ''}</div></section>`;
     }).join('') || `<section class="job"><p>No jobs on the planner for ${f2(d)}.</p></section>`) +
     `<p class="foot">From the Division Planner. Changes here go onto the sheet. Nobody is messaged.${Z.plannerUrl ? ` <a href="${esc(Z.plannerUrl)}" target="_blank" rel="noopener">Open the sheet</a>` : ''}</p></div>`;
 }
@@ -5168,17 +5295,17 @@ function shift(j, s){
 
 /* ---------- drawing ---------- */
 let shown = 0;
-function state(){ return failed ? '' : sending || Q.length ? 'Saving to the planner…' : savedAt ? 'Saved to the planner' : loading ? 'Reading the planner…' : ''; }
+function state(){ return copied ? (loadErr && !loading ? 'Last copy, from ' + copyTime(copied) : 'Last copy, from ' + copyTime(copied) + '. Reading the planner…') : failed ? '' : sending || Q.length ? 'Saving to the planner…' : savedAt ? 'Saved to the planner' : loading ? 'Reading the planner…' : ''; }
 function bars(){
   return (failed ? `<div class="bar" role="alert">${failed.retry ? `<b>Not saved yet.</b> ${esc(failed.msg)}<br>${B('retry', '', 'Try again')}` : `<b>That change wasn\u2019t saved.</b> ${esc(failed.msg)} This page now shows what\u2019s on the planner.<br>${B('okfail', '', 'OK')}`}</div>` : '') +
     (notes.length ? `<div class="bar ok">${notes.map(n => `<p>${esc(n)}</p>`).join('')}${B('oknote', '', 'OK')}</div>` : '') +
-    (loadErr && Z ? `<div class="bar">Couldn\u2019t refresh: ${esc(loadErr)}</div>` : '');
+    (loadErr && Z ? copied && !loading ? `<div class="bar" role="alert"><b>Couldn\u2019t read the planner.</b> ${esc(loadErr)} This is your last copy, from ${copyTime(copied)}, so the plan may have changed. You can look, but not make changes yet.<br>${B('reload', '', 'Try again')}</div>` : copied ? '' : `<div class="bar">Couldn\u2019t refresh: ${esc(loadErr)}</div>` : '');
 }
 function draw(){
   const m = $('td'); if (!m) { shut(); return; }
   if (!Z) { m.innerHTML = '<h1>Today</h1>' + (loadErr ? `<div class="bar">${esc(loadErr)}<br>${B('reload', '', 'Try again')}</div>` : '<p class="m" style="padding:20px 0">Reading the planner…</p>'); drawSheet(); return; }
   const tabs = [['board','Board'],['ops','Ops'],['jobs','Jobs'],['week','Week']], title = { board:U.day === T() ? 'Today, ' + f1(U.day) : f2(U.day), ops:'Operatives', jobs:'Jobs', week:'Week of ' + num(monday(U.day)) + ' ' + mon(monday(U.day)) };
-  m.innerHTML = `<div class="top"><h1>${title[U.tab]}</h1>${adm() ? B('undo', '', 'Undo', H.length ? '' : 'disabled') : ''}</div><div class="st" role="status">${state()}</div>${bars()}<nav aria-label="Today">${tabs.map(([k, l]) => B('tab|' + k, U.tab === k ? 'on' : '', l, U.tab === k ? 'aria-current="page"' : '')).join('')}${adm() ? B('form|', 'new', 'New job') : ''}</nav>${U.tab === 'jobs' ? '' : week()}<div class="cols ${U.tab === 'week' ? 'wide' : ''}"><div>${U.tab === 'board' ? board() : U.tab === 'week' ? `<div class="box">${grid()}</div><p class="m" style="padding:10px 2px">Tap a name to move them, or a job to change it. Yellow means nobody is named that day.</p>` : `<div class="box">${search(U.tab === 'ops' ? 'Find an operative' : 'Find a job')}<div id="tdls">${U.tab === 'ops' ? opsList() : jobsList()}</div></div>`}</div>${U.tab === 'week' ? '' : `<div class="tdside"><div class="box">${grid()}</div></div>`}</div>`;
+  m.innerHTML = `<div class="top"><h1>${title[U.tab]}</h1>${edits() ? B('undo', '', 'Undo', H.length && !copied ? '' : 'disabled') : ''}</div><div class="st${copied ? ' cp' : ''}" role="status">${state()}</div>${bars()}<nav aria-label="Today">${tabs.map(([k, l]) => B('tab|' + k, U.tab === k ? 'on' : '', l, U.tab === k ? 'aria-current="page"' : '')).join('')}${edits() ? B('form|', 'new', 'New job', copied ? 'disabled' : '') : ''}</nav>${U.tab === 'jobs' ? '' : week()}<div class="cols ${U.tab === 'week' ? 'wide' : ''}"><div>${U.tab === 'board' ? board() : U.tab === 'week' ? `<div class="box">${grid()}</div><p class="m" style="padding:10px 2px">Tap a name to move them, or a job to change it. Yellow means nobody is named that day.</p>` : `<div class="box">${search(U.tab === 'ops' ? 'Find an operative' : 'Find a job')}<div id="tdls">${U.tab === 'ops' ? opsList() : jobsList()}</div></div>`}</div>${U.tab === 'week' ? '' : `<div class="tdside"><div class="box">${grid()}</div></div>`}</div>`;
   drawSheet(); drawToast();
 }
 /** Redraw after a save or a refresh, without disturbing what's being typed or dragged. */
@@ -5203,7 +5330,7 @@ function drawSheet(){
   if (!t || !Z) { b.className = ''; b.innerHTML = ''; shown = 0; return; }
   const old = b.querySelector('.body'), sc = old && shown === t ? old.scrollTop : 0, [h, inner, f] = V[t.k](t);
   b.className = 'open';
-  b.innerHTML = `<div class="sheet ${shown ? '' : 'up'}" role="dialog" aria-modal="true" aria-label="${h}"><div class="sh">${U.st.length > 1 ? B('back', 'ib back', ic(I.l), 'aria-label="Back"') : ''}<h2>${h}</h2>${B('close', 'ib', ic(I.x), 'aria-label="Close"')}</div><div class="body">${U.toast ? `<div class="done"><span>${esc(U.toast.msg)}</span>${U.toast.plain ? '' : B('undo', '', 'Undo')}</div>` : ''}${inner}</div>${f ? `<div class="act">${f}</div>` : ''}</div>`;
+  b.innerHTML = `<div class="sheet ${shown ? '' : 'up'}" role="dialog" aria-modal="true" aria-label="${h}"><div class="sh">${U.st.length > 1 ? B('back', 'ib back', ic(I.l), 'aria-label="Back"') : ''}<h2>${h}</h2>${B('close', 'ib', ic(I.x), 'aria-label="Close"')}</div><div class="body">${U.toast ? `<div class="done"><span>${esc(U.toast.msg)}</span>${U.toast.plain ? '' : B('undo', '', 'Undo')}</div>` : ''}${copied ? `<div class="note"><p>From your last copy, ${copyTime(copied)}. You can make changes once the planner has been read.</p></div>` : ''}${inner}</div>${f ? `<div class="act">${f}</div>` : ''}</div>`;
   b.querySelector('.body').scrollTop = sc; shown = t;
 }
 function drawToast(){ if (!$('tdts')) return; const t = U.st.length || S.view !== 'today' ? null : U.toast; $('tdts').innerHTML = t ? `<div id="tdtoast">${esc(t.msg)}<div>${t.copy ? B('copy', '', 'Copy message') : ''}${t.plain ? '' : B('undo', '', 'Undo')}${B('hush', '', 'Close')}</div></div>` : ''; }
@@ -5313,14 +5440,15 @@ const end = e => { if (g && e.pointerId === g.id) { g = null; setTimeout(draw); 
 document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
 
 /* ---------- the page ---------- */
+let entered = 0;
 VIEWS.today = {
-  enter(o){ want = o && (o.job || o.op) ? o : null; U.st = []; U.toast = null; if (Z) opened(); load(); },
+  enter(o){ entered = Date.now(); want = o && (o.job || o.op) ? o : null; U.st = []; U.toast = null; if (!Z) fromCopy(); if (Z) opened(); load(); },
   render(){ return '<div id="td"></div>'; },
   bind(){ $('td').addEventListener('click', tap); draw(); }
 };
 // leaving the page takes its panels with it (a save still running carries on)
 const realGo = window.go;
-window.go = function(v, o){ if (v !== 'today') { U.st = []; U.toast = null; shut(); } return realGo(v, o); };
+window.go = function(v, o, loaded){ if (v !== 'today') { U.st = []; U.toast = null; shut(); } return realGo(v, o, loaded); };
 })();
 
 /* (preview data removed by pages/build.js) */
@@ -6378,7 +6506,7 @@ function haSpeed(){
     return { fn: fn, n: a.length, t: t, s: sv, travel: (t >= 0 && sv >= 0) ? t - sv : -1, max: Math.max.apply(null, tot),
       fails: a.filter(function(r){ return !r[4]; }).length };
   }).sort(function(a, b){ return b.t - a.t; });
-  return '<div class="card"><h3 style="margin-top:0">Speed on this device (last 7 days)</h3>' +
+  return haSpeedV76(l, mid, sec) + '<div class="card"><h3 style="margin-top:0">Speed on this device (last 7 days)</h3>' +
     '<p class="small muted">Typical time for each kind of request, slowest first. <b>On Google</b> is the work itself (reading and writing the sheets). ' +
     '<b>Travel</b> is everything else: the trip to Google and back, and Google starting the script. Only this device\'s last 300 requests are kept, and only names and times.</p>' +
     (rows.length ? '<div style="overflow-x:auto"><table class="dir ha-tbl"><thead><tr><th>Request</th><th>Times</th><th>Typical</th><th>On Google</th><th>Travel</th><th>Slowest</th></tr></thead><tbody>' +
@@ -6387,6 +6515,19 @@ function haSpeed(){
           '</td><td>' + sec(r.travel) + '</td><td>' + sec(r.max) + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="empty">Nothing yet. Use the Hub for a while, then come back here.</div>') +
     '<div class="btns" style="margin-top:12px"><button class="btn ghost" onclick="haSpeedClear()">Clear this device\'s times</button></div></div>';
+}
+/** v76 (last copy first, sections load when opened): this device's times from before it and since. */
+function haSpeedV76(l, mid, sec){
+  var of = function(fn, after){ return l.filter(function(r){ return r[0] === fn && r[4] && (after ? r[5] >= 76 : !(r[5] >= 76)); }).map(function(r){ return r[1]; }); };
+  var cell = function(a){ return a.length ? '<b>' + sec(mid(a)) + '</b> <span class="small muted">(' + a.length + (a.length === 1 ? ' time)' : ' times)') + '</span>' : '<span class="muted">none yet</span>'; };
+  var row = function(label, before, after){ return '<tr><td>' + label + '</td><td>' + before + '</td><td>' + after + '</td></tr>'; };
+  return '<div class="card" style="margin-bottom:16px"><h3 style="margin-top:0">Before and after v76 on this device</h3>' +
+    '<div style="overflow-x:auto"><table class="dir ha-tbl"><thead><tr><th>Typical wait</th><th>Before</th><th>Since v76</th></tr></thead><tbody>' +
+    row('Opening the Hub: something to look at', cell(of('(Hub opened, ready to use)')), cell(of('(Hub opened, last copy showing)', true))) +
+    row('Opening the Hub: sign-in checked', cell(of('(Hub opened, ready to use)')), cell(of('(Hub opened, ready to use)', true))) +
+    row('Today: something to look at', cell(of('todayData')), cell(of('(Today opened, last copy showing)', true))) +
+    row('Today: planner read', cell(of('todayData')), cell(of('todayData', true))) + '</tbody></table></div>' +
+    '<p class="small muted" style="margin-bottom:0">The first opening after signing in has no copy to show, so it isn\'t in "something to look at".</p></div>';
 }
 function haSpeedClear(){
   SPEED.list = [];
@@ -6428,6 +6569,8 @@ function haSaveSettings(){
   .hp-top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:22px}
   .hp-top h1{margin:0}
   .hp-date{color:var(--muted);font-size:14px;margin:0 0 4px}
+  .hp-copy{display:inline-block;margin-left:10px;color:#8A4B06;font-weight:600;font-size:13px}
+  .hp-copy.bad{display:block;margin:6px 0 0}
   .hp-acts{display:flex;flex-wrap:wrap;gap:10px}
   .hp-sec{margin-bottom:20px}
   .hp-head{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
@@ -6522,7 +6665,7 @@ function haSaveSettings(){
  *   - one tile per section they have a role in
  *   - recent activity across those sections
  */
-var HP = { extras:null, loading:false };
+var HP = { d:{}, got:{}, proj:null, extras:null, loading:0, asked:false, error:'', copyAt:0 };
 
 var HP_ICONS = {
   pipe:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 20h18M5 20V10l4-3v13M13 20V4l6 4v12"/></svg>'
@@ -6548,37 +6691,97 @@ function hpRow(tag, cls, title, sub, label, onclick){
   return '<div class="hp-row"><span class="hp-tag ' + cls + '">' + tag + '</span><div class="hp-txt"><div class="hp-t">' + title + '</div>' +
     (sub ? '<div class="hp-s">' + sub + '</div>' : '') + '</div><button class="link" onclick="' + onclick + '">' + esc(label) + '</button></div>';
 }
-function hpFetchExtras(){
-  if (HP.loading || HP.extras) return;
-  HP.loading = true;
-  call('hubHome', [], function(x){ HP.extras = x || {}; HP.loading = false; if (S.view === 'home') render(); },
-    function(){ HP.extras = {}; HP.loading = false; });
+/* ---------- what Home shows (homeData in Home.gs), and its last copy ----------
+ * Home asks for its own short summary, not whole sections. Once a section has been opened, its tile uses the
+ * section's own data instead, so a change made there shows here straight away. */
+function hpPart(k){ return HP.d[k] || null; }
+function hpHs(){ return H.loaded ? H : hpPart('hs') || { jobs:[], wait:true }; }
+function hpPipe(){ return P.loaded && !P.error ? P : hpPart('pipe') || { notices:[], wait:true }; }
+function hpLoad(){
+  if (HP.loading) return;
+  HP.asked = true; HP.error = ''; HP.loading = 2;
+  [1, 2].forEach(function(part){
+    call('homeData', [part], function(x){ hpTake(part, x || {}); hpDone(); }, function(e){ HP.error = e.message || String(e); hpDone(); });
+  });
 }
+function hpDone(){ HP.loading--; homeRedraw(); }
+function hpTake(part, x){
+  if (HP.got[part]) hpNotify(HP.d, x);
+  Object.keys(x).forEach(function(k){ if (!(x[k] && x[k].error && HP.d[k] && !HP.d[k].error)) HP.d[k] = x[k]; else HP.error = x[k].error; });
+  HP.got[part] = true;
+  hpUse();
+  if (HP.got[1] && HP.got[2] && !HP.error) { HP.copyAt = 0; copySave('home', HP.d); }
+}
+/** The summary's pieces that other parts of the page read. */
+function hpUse(){
+  if (HP.d.extras) HP.extras = HP.d.extras.error ? {} : HP.d.extras;
+  if (HP.d.certs && !HP.d.certs.error) CAL.soon = HP.d.certs;
+  if (HP.d.alerts && !HP.d.alerts.error) { CAL.count = HP.d.alerts.open; calBell(); }
+}
+/** New signatures and contacts while the Hub is open, for sections that aren't loaded (LiveUpdates does the loaded ones). */
+function hpNotify(was, x){
+  if (!H.loaded && was.hs && x.hs && was.hs.jobs && x.hs.jobs) {
+    var had = {}, signed = [];
+    was.hs.jobs.forEach(function(j){ had[j.id] = 1; j.ops.forEach(function(o){ if (o.signedAt) had[j.id + '|' + o.name + '|' + o.signedAt] = 1; }); });
+    x.hs.jobs.forEach(function(j){ if (had[j.id]) j.ops.forEach(function(o){ if (o.signedAt && !had[j.id + '|' + o.name + '|' + o.signedAt]) signed.push(o.name + ' signed ' + j.name); }); });
+    if (signed.length) toast(signed.length > 1 ? signed.length + ' new RAMS signatures' : signed[0]);
+  }
+  if (!C.loaded && was.contacts && x.contacts && x.contacts.total > was.contacts.total) {
+    var n = x.contacts.total - was.contacts.total;
+    toast(n === 1 ? '1 new contact added' : n.toLocaleString() + ' new contacts added');
+  }
+}
+/** Opening the Hub: put back what Home last showed on this device. Today's jobs only if the copy is from today. */
+function hpFromCopy(){
+  var c = copyLoad('home'), l = copyLoad('live'), p = copyLoad('proj');
+  if (c) { HP.d = c.data; HP.copyAt = c.at; hpUse(); }
+  if (l && hpLiveOk()) { if (l.data.today === jobToday()) { HP_LIVE.data = l.data; HP_LIVE.copy = true; } else copyDrop('live'); }
+  if (p && typeof projAdmin === 'function' && projAdmin()) HP.proj = p.data;
+}
+/** Beside the date: is this the last copy, and is the fresh one coming? */
+function hpCopyNote(){
+  var at = S.copyAt || HP.copyAt; if (!at) return '';
+  var err = S.copyErr || HP.error;
+  return err && !HP.loading ? '<span class="hp-copy bad" role="status">Not up to date. This is your last copy, from ' + esc(copyTime(at)) + '. ' + esc(err) + ' <button class="link" onclick="hpAgain()">Try again</button></span>'
+    : '<span class="hp-copy" role="status">Last copy, from ' + esc(copyTime(at)) + ' · updating…</span>';
+}
+function hpAgain(){
+  if (S.copyAt) fetchStart();
+  hpLoad();
+  if (HP_LIVE.error) hpLiveLoad(false);
+  if (typeof PR !== 'undefined' && PR.error) { PR.error = ''; projLoad(); }
+  render();
+}
+/** Open a RAMS or a tender from Home: its section loads first if it hasn't been opened yet. */
+function hpRamsOpen(id){ go('rams'); need('hs', function(){ if (S.view === 'rams') openJob(id); }); }
+function hpRamsPeek(id){ if (!lazyReady('hs')) toast('Opening the RAMS…'); need('hs', function(){ openJob(id); }); }
+function hpTenderOpen(id){ go('pipetenders'); need('pipeline', function(){ if (S.view === 'pipetenders') openPipe(id); }); }
 
 /* ---------- needs your attention (only what you own) ---------- */
 function hpAttentionRows(){
   var rows = [];
   var me = hpMe();
   if (hpHas('hs') && typeof H !== 'undefined') {
-    H.jobs.filter(function(j){ return String(j.createdBy).toLowerCase() === me && j.status === 'Awaiting signatures'; })
+    var jobs = hpHs().jobs || [];
+    jobs.filter(function(j){ return String(j.createdBy).toLowerCase() === me && j.status === 'Awaiting signatures'; })
       .forEach(function(j){
         var p = hsProg(j), left = p.t - p.s;
         var sent = j.ops.reduce(function(m, o){ return o.sentAt && o.sentAt > m ? o.sentAt : m; }, '');
         rows.push({ at: j.createdAt, html: hpRow('RAMS', 'rams', esc(j.name) + ' is waiting for ' + left + (left === 1 ? ' signature' : ' signatures'),
           p.s + ' of ' + p.t + ' signed' + (sent ? ' · links sent ' + esc(hpAgo(sent).toLowerCase()) : ' · links not sent yet'),
-          'Open RAMS', 'go(\'rams\');openJob(\'' + esc(j.id) + '\')') });
+          'Open RAMS', 'hpRamsOpen(\'' + esc(j.id) + '\')') });
       });
-    H.jobs.filter(function(j){ return String(j.createdBy).toLowerCase() === me && j.packStuck; }).forEach(function(j){
-      rows.push({ at: j.createdAt, html: hpRow('RAMS', 'tender', 'The PDF for ' + esc(j.name) + ' couldn\'t be built', esc(j.packError || ''), 'Fix it', 'go(\'rams\');openJob(\'' + esc(j.id) + '\')') });
+    jobs.filter(function(j){ return String(j.createdBy).toLowerCase() === me && j.packStuck; }).forEach(function(j){
+      rows.push({ at: j.createdAt, html: hpRow('RAMS', 'tender', 'The PDF for ' + esc(j.name) + ' couldn\'t be built', esc(j.packError || ''), 'Fix it', 'hpRamsOpen(\'' + esc(j.id) + '\')') });
     });
   }
-  if (hpHas('pipeline') && typeof P !== 'undefined' && P.ready) {
-    var mine = P.notices.filter(function(n){ return hpMine(n.owner) && ['Not for us','Won','Lost'].indexOf(n.status) < 0; });
+  if (hpHas('pipeline') && typeof P !== 'undefined' && hpPipe().ready) {
+    var mine = hpPipe().notices.filter(function(n){ return hpMine(n.owner) && ['Not for us','Won','Lost'].indexOf(n.status) < 0; });
     mine.filter(function(n){ return n.stage !== 'Award' && n.deadline && new Date(n.deadline) > Date.now() && new Date(n.deadline) - Date.now() < 7 * 864e5; })
       .forEach(function(n){
         var days = Math.ceil((new Date(n.deadline) - Date.now()) / 864e5);
         rows.push({ at: n.deadline, html: hpRow('Tender', 'tender', esc(n.title) + ' closes in ' + days + (days === 1 ? ' day' : ' days'),
-          'You\'re the Owner · status ' + esc(n.status) + ' · deadline ' + esc(pipeDay(n.deadline)), 'Open tender', 'go(\'pipetenders\');openPipe(\'' + esc(n.id) + '\')') });
+          'You\'re the Owner · status ' + esc(n.status) + ' · deadline ' + esc(pipeDay(n.deadline)), 'Open tender', 'hpTenderOpen(\'' + esc(n.id) + '\')') });
       });
     var chasing = mine.filter(function(n){ return n.stage === 'Award'; });
     if (chasing.length) rows.push({ at: '', html: hpRow('Award', 'award', chasing.length + (chasing.length === 1 ? ' contractor' : ' contractors') + ' you\'re chasing',
@@ -6614,15 +6817,15 @@ function hpAttentionAll(){
 }
 
 /* ---------- live jobs: what's on today, from the planner (everyone with the Planner role) ---------- */
-var HP_LIVE = { data:null, loading:false, error:'' };
+var HP_LIVE = { data:null, loading:false, error:'', copy:false };
 var HP_TRUCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14h3M8 17h6"/></svg>';
 function hpLiveOk(){ return typeof roleIn === 'function' && (roleIn('planner') === 'Admin' || roleIn('planner') === 'User') && hpHas('planner'); }
 function hpLiveLoad(fresh){
   if (HP_LIVE.loading) return;
   HP_LIVE.loading = true; HP_LIVE.error = '';
-  if (fresh && S.view === 'home') render();
-  call('liveJobs', [!!fresh], function(x){ HP_LIVE.data = x; HP_LIVE.loading = false; if (S.view === 'home') render(); },
-    function(e){ HP_LIVE.error = e.message || String(e); HP_LIVE.loading = false; if (S.view === 'home') render(); });
+  if (fresh) homeRedraw();
+  call('liveJobs', [!!fresh], function(x){ HP_LIVE.data = x; HP_LIVE.copy = false; HP_LIVE.loading = false; copySave('live', x); homeRedraw(); },
+    function(e){ HP_LIVE.error = e.message || String(e); HP_LIVE.loading = false; homeRedraw(); });
 }
 function hpDay(iso){ return new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' }); }
 function hpUntil(e, today){
@@ -6644,11 +6847,13 @@ function hpJob(e, today){
 /** A Hub job's RAMS on the tile: signed / waiting / none (only for people with H&S access; planner-only rows can't have RAMS). */
 function hpRams(e){
   if (!e.hubId || !hpHas('hs') || typeof hsJob !== 'function') return '';
-  var rs = (e.rams || []).map(hsJob).filter(Boolean);
+  var all = hpHs();
+  if (all.wait || all.error) return '';                        // not read yet: say nothing rather than "No RAMS"
+  var rs = (e.rams || []).map(function(id){ return all.jobs.filter(function(j){ return j.id === id; })[0]; }).filter(Boolean);
   if (!rs.length) return '<div><span class="jr none">No RAMS linked</span></div>';
   var s = 0, t = 0; rs.forEach(function(r){ var p = hsProg(r); s += p.s; t += p.t; });
   var txt = t && s === t ? '✓ RAMS signed' + (t ? ' (' + t + ')' : '') : t ? 'RAMS ' + s + ' of ' + t + ' signed' : 'RAMS · nobody to sign yet';
-  var click = rs.length === 1 ? ' go" onclick="event.stopPropagation();closeStaffDrawerIf();openJob(\'' + esc(rs[0].id) + '\')" title="Open the RAMS' : '" title="' + rs.length + ' RAMS: open the job to see them';
+  var click = rs.length === 1 ? ' go" onclick="event.stopPropagation();closeStaffDrawerIf();hpRamsPeek(\'' + esc(rs[0].id) + '\')" title="Open the RAMS' : '" title="' + rs.length + ' RAMS: open the job to see them';
   return '<div><span class="jr ' + (t && s === t ? 'ok' : 'part') + click + '">' + esc(txt) + (rs.length > 1 ? ' · ' + rs.length + ' RAMS' : '') + '</span></div>';
 }
 function closeStaffDrawerIf(){ var d = $('sdrawer'); if (d && d.classList.contains('open')) closeStaffDrawer(); }
@@ -6656,7 +6861,7 @@ var HP_LIVE_SHOW = 9;
 function hpTileLive(){
   if (!hpLiveOk()) return '';
   var x = HP_LIVE.data;
-  if (!x && !HP_LIVE.loading && !HP_LIVE.error) hpLiveLoad(false);
+  if ((!x || HP_LIVE.copy) && !HP_LIVE.loading && !HP_LIVE.error) hpLiveLoad(false);
   var head = '<div class="hp-live-h"><div class="hp-th" style="flex:1"><div class="ic">' + HP_TRUCK + '</div><h3>Live jobs today</h3></div>' +
     (x && x.at ? '<span class="hp-when">Planner read ' + esc(hpAgo(x.at).toLowerCase()) + '</span>' : '') +
     '<button class="btn ghost xs" onclick="hpLiveLoad(true)"' + (HP_LIVE.loading ? ' disabled' : '') + '>' + (HP_LIVE.loading ? 'Reading the planner…' : 'Refresh') + '</button></div>';
@@ -6696,18 +6901,21 @@ function hpTile(icon, title, nums, note, extra, btns){
 }
 function hpTileHs(){
   if (!hpHas('hs') || typeof H === 'undefined') return '';
-  var wait = H.jobs.filter(function(j){ return j.status === 'Awaiting signatures'; }).length;
+  var all = hpHs(), btns = [['View RAMS', 'go(\'rams\')'], ['Create RAMS', 'go(\'ramsnew\')', '']];
+  if (all.wait || all.error) return hpTile(ICONS.shield, 'Health &amp; Safety', [['–', 'RAMS awaiting signatures'], ['–', 'signatures in the last 7 days']], hpWaiting(all), '', btns);
+  var wait = all.jobs.filter(function(j){ return j.status === 'Awaiting signatures'; }).length;
   var wk = Date.now() - 7 * 864e5, signed = 0, latest = null;
-  H.jobs.forEach(function(j){ j.ops.forEach(function(o){ if (o.signedAt) { if (new Date(o.signedAt) > wk) signed++; if (!latest || o.signedAt > latest.at) latest = { at:o.signedAt, who:o.name, job:j.name }; } }); });
+  all.jobs.forEach(function(j){ j.ops.forEach(function(o){ if (o.signedAt) { if (new Date(o.signedAt) > wk) signed++; if (!latest || o.signedAt > latest.at) latest = { at:o.signedAt, who:o.name, job:j.name }; } }); });
   return hpTile(ICONS.shield, 'Health &amp; Safety', [[wait, 'RAMS awaiting signatures', wait > 0], [signed, 'signatures in the last 7 days']],
-    latest ? 'Latest: ' + esc(latest.who) + ' signed ' + esc(latest.job) + ', ' + esc(hpAgo(latest.at).toLowerCase()) : '', '',
-    [['View RAMS', 'go(\'rams\')'], ['Create RAMS', 'go(\'ramsnew\')', '']]);
+    latest ? 'Latest: ' + esc(latest.who) + ' signed ' + esc(latest.job) + ', ' + esc(hpAgo(latest.at).toLowerCase()) : '', '', btns);
 }
+function hpWaiting(x){ return x.error ? 'Couldn\'t read this: ' + esc(x.error) : HP.loading ? 'Loading…' : HP.error ? 'Couldn\'t load this. <button class="link" onclick="hpAgain()">Try again</button>' : 'Loading…'; }
 function hpTilePipe(){
   if (!hpHas('pipeline') || typeof P === 'undefined') return '';
-  if (!P.ready) return hpTile(HP_ICONS.pipe, 'Pipeline', [['–', 'new tenders this week'], ['–', 'new awards this week']], P.loaded ? 'Not set up yet.' : 'Loading…', '', [['Open Pipeline', 'go(\'pipe\')', '']]);
-  var wkn = P.notices.filter(pipeIsNewThisWeek);
-  var closing = P.notices.filter(function(n){ return n.stage !== 'Award' && pipeOpenStatus(n) && n.deadline && new Date(n.deadline) > Date.now() && new Date(n.deadline) - Date.now() < 7 * 864e5; }).length;
+  var all = hpPipe();
+  if (!all.ready) return hpTile(HP_ICONS.pipe, 'Pipeline', [['–', 'new tenders this week'], ['–', 'new awards this week']], all.wait || all.error ? hpWaiting(all) : 'Not set up yet.', '', [['Open Pipeline', 'go(\'pipe\')', '']]);
+  var wkn = all.notices.filter(pipeIsNewThisWeek);
+  var closing = all.notices.filter(function(n){ return n.stage !== 'Award' && pipeOpenStatus(n) && n.deadline && new Date(n.deadline) > Date.now() && new Date(n.deadline) - Date.now() < 7 * 864e5; }).length;
   return hpTile(HP_ICONS.pipe, 'Pipeline', [[wkn.filter(function(n){ return n.stage !== 'Award'; }).length, 'new tenders this week'], [wkn.filter(function(n){ return n.stage === 'Award'; }).length, 'new awards this week']],
     closing + (closing === 1 ? ' open tender closes' : ' open tenders close') + ' in the next 7 days', '',
     [['Awards', 'go(\'pipeawards\')'], ['Tenders', 'go(\'pipetenders\')', '']]);
@@ -6725,30 +6933,31 @@ function hpRowOf(cells){
 function hpActivity(){
   var ev = [];
   if (hpHas('hs') && typeof H !== 'undefined') {
-    H.jobs.forEach(function(j){
+    (hpHs().jobs || []).forEach(function(j){
       if (j.createdAt) ev.push({ at:j.createdAt, t:'RAMS created for <b>' + esc(j.name) + '</b>' });
       j.ops.forEach(function(o){ if (o.signedAt) ev.push({ at:o.signedAt, t:'<b>' + esc(o.name) + '</b> signed the RAMS for ' + esc(j.name) }); });
       if (j.clientEmailedAt) ev.push({ at:j.clientEmailedAt, t:'Client RAMS for <b>' + esc(j.name) + '</b> emailed to the client' });
     });
   }
-  if (hpHas('pipeline') && typeof P !== 'undefined' && P.ready) {
-    P.notices.filter(function(n){ return n.stage === 'Award' && n.firstSeen; }).forEach(function(n){ ev.push({ at:n.firstSeen, t:'New award in Pipeline: <b>' + esc(n.title) + '</b>' + (n.winner ? ', won by ' + esc(n.winner.split(';')[0]) : '') }); });
+  if (hpHas('pipeline') && typeof P !== 'undefined' && hpPipe().ready) {
+    hpPipe().notices.filter(function(n){ return n.stage === 'Award' && n.firstSeen; }).forEach(function(n){ ev.push({ at:n.firstSeen, t:'New award in Pipeline: <b>' + esc(n.title) + '</b>' + (n.winner ? ', won by ' + esc(n.winner.split(';')[0]) : '') }); });
   }
   if (hpHas('contacts') && typeof C !== 'undefined') {
     var byDay = {};
-    C.list.forEach(function(c){ if (c.added) { var k = String(c.added).slice(0, 10); byDay[k] = byDay[k] || { at:c.added, n:0 }; byDay[k].n++; if (c.added > byDay[k].at) byDay[k].at = c.added; } });
+    if (!C.loaded) ((hpPart('contacts') || {}).days || []).forEach(function(d){ byDay[String(d.at).slice(0, 10)] = d; });
+    else C.list.forEach(function(c){ if (c.added) { var k = String(c.added).slice(0, 10); byDay[k] = byDay[k] || { at:c.added, n:0 }; byDay[k].n++; if (c.added > byDay[k].at) byDay[k].at = c.added; } });
     Object.keys(byDay).forEach(function(k){ ev.push({ at:byDay[k].at, t:'<b>' + byDay[k].n + (byDay[k].n === 1 ? ' contact' : ' contacts') + '</b> added to Clients' }); });
   }
   ev.sort(function(a, b){ return String(b.at).localeCompare(String(a.at)); });
   var list = ev.slice(0, 6);
   return '<div class="card hp-feed"><div class="hp-head"><h3>Recent activity</h3><span>Across the Hub</span></div>' +
-    (list.length ? '<ul>' + list.map(function(e){ return '<li><span class="w">' + esc(hpAgo(e.at)) + '</span><span>' + e.t + '</span></li>'; }).join('') + '</ul>' : '<div class="hp-ok">Nothing yet.</div>') + '</div>';
+    (list.length ? '<ul>' + list.map(function(e){ return '<li><span class="w">' + esc(hpAgo(e.at)) + '</span><span>' + e.t + '</span></li>'; }).join('') + '</ul>' : '<div class="hp-ok">' + (HP.got[1] || HP.copyAt ? 'Nothing yet.' : hpWaiting({})) + '</div>') + '</div>';
 }
 
 /* ---------- the page ---------- */
 HOME = {
   render: function(){
-    hpFetchExtras();
+    if (!HP.asked) hpLoad();
     var first = personName(S.user.email).split(' ')[0];
     var today = new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' });
     var acts = [];
@@ -6756,7 +6965,7 @@ HOME = {
     if (hpHas('contacts')) acts.push('<button class="btn ghost" onclick="go(\'scan\')">Scan my inbox</button>');
     if (hpHas('pipeline')) acts.push('<button class="btn ghost" onclick="go(\'pipetenders\')">View tenders</button>');
     if (hpHas('hs')) acts.push('<button class="btn" onclick="go(\'ramsnew\')">Create RAMS</button>');
-    return '<div class="hp-top"><div><p class="hp-date">' + esc(today) + '</p><h1>' + hpGreeting() + ', ' + esc(first) + '</h1></div>' +
+    return '<div class="hp-top"><div><p class="hp-date">' + esc(today) + hpCopyNote() + '</p><h1>' + hpGreeting() + ', ' + esc(first) + '</h1></div>' +
       (acts.length ? '<div class="hp-acts">' + acts.join('') + '</div>' : '') + '</div>' +
       // Row 1: needs your attention, H&S, Staff, Pipeline. Row 2: certificates expiring, news, activity.
       '<div class="hp-grid">' + hpRowOf([hpAttentionTile(), hpTileHs(), hpTileView('staff'), hpTilePipe()]) + '</div>' +
@@ -6771,7 +6980,7 @@ var HP_REEL = { i:0, timer:null, paused:false };
 function hpNewsItems(){ return (HP.extras && HP.extras.news && HP.extras.news.items) || []; }
 function hpNews(){
   var items = hpNewsItems();
-  if (!HP.extras) return '<div class="card hp-reel"><div class="hp-head"><h3>Industry news</h3></div><div class="hp-ok">Loading…</div></div>';
+  if (!HP.extras) return '<div class="card hp-reel"><div class="hp-head"><h3>Industry news</h3></div><div class="hp-ok">' + hpWaiting({}) + '</div></div>';
   if (!items.length) return '<div class="card hp-reel"><div class="hp-head"><h3>Industry news</h3></div><div class="hp-ok">' +
     (HP.extras.news && HP.extras.news.ready ? 'No matching headlines in the last 14 days.' : (S.user.owner ? 'Not set up yet: in the master sheet use News &gt; Set up News.' : 'Coming soon.')) + '</div></div>';
   if (HP_REEL.i >= Math.min(items.length, 8)) HP_REEL.i = 0;
@@ -6814,15 +7023,14 @@ function hpReelStart(){
  *         and any time from the menu. Plain words, a few lines. Update both with every release.
  * The same file is copied to the TEST Hub, which shows "(TEST)" after the number. */
 var HUB_VERSION = {
-  number: 75,
-  date: '2026-12-29',
+  number: 76,
+  date: '2027-01-01',
   news: [
-    'New <b>Today</b> page under Jobs, with a button on Home, made for your phone: who is on which job, and who is free.',
-    '<b>Move people</b>: tap a name, pick a job or make a new one, then tap the days or drag across them. The planner sheet is updated for you.',
-    '<b>Push a job back</b>, put it on hold or cancel it, and choose what happens to each person: move with the job, reassign, or back to the pool. <b>Undo</b> takes back a change.',
-    'Names typed straight onto the planner sheet are kept, including on rows the Hub wrote.',
-    'Nobody is messaged automatically. Use <b>Copy message</b> to paste a move into WhatsApp.',
-    'Fixed: jobs made in the Hub now go onto the 2027 planner tabs, and <b>Live jobs today</b> reads them.'
+    '<b>Home and Today open straight away</b> with the last copy this device saw, then update when the fresh data arrives. While it\'s a copy, the page says so and shows its time.',
+    'On <b>Today</b> you can look at the copy, but not change anything until the planner has been read, so nobody is moved using an old plan.',
+    '<b>Staff, Clients, Health &amp; Safety and Pipeline load when you open them</b>, not every time the Hub opens. The first time you open one, it takes a moment.',
+    'The copy is deleted from the device when you sign out, when someone else signs in, or after 7 days.',
+    '<b>Hub admin &gt; Speed</b> shows this device\'s times from before and after this update.'
   ]
 };
 </script>
@@ -6843,9 +7051,11 @@ var HUB_VERSION = {
  * fresh data if it has. Lists update in place. Forms being filled in are never redrawn.
  * Checks pause while the tab is hidden.
  *
- * The Refresh button reads everything again: H&S and Clients, plus Jobs, projects, live jobs,
- * Staff, Pipeline, Email, Equipment and expiring certificates if they've been opened. Coming
- * back to the Hub after RESUME_MS away does the same.
+ * Sections load when they're first opened (LAZY in Hub.html), so only the ones that have been are
+ * kept up to date here. A change in one that hasn't reads Home's summary again instead.
+ *
+ * The Refresh button reads everything again: Home's summary, plus every section that's been opened.
+ * Coming back to the Hub after RESUME_MS away does the same.
  *
  * New versions: the Hub app on GitHub Pages carries a build stamp (HUB_BUILD) and the site has
  * version.json with the latest one. When they differ, the bar offers "Reload"; the Refresh button
@@ -6972,6 +7182,8 @@ var HUB_VERSION = {
     var busy = L.checking && L.force || L.fetching > 0, off = L.fails >= 2, mins = Math.floor((Date.now() - L.checked) / 60000);
     L.bar.classList.toggle('off', off);
     L.btn.disabled = busy;
+    var copy = S.copyAt || HP.copyAt;                         // what's showing is (partly) the last copy: never call that "updated"
+    if (copy && !L.newBuild) { L.bar.classList.add('off'); L.text.textContent = (S.copyErr || HP.error) && !HP.loading ? 'Last copy, from ' + copyTime(copy) : 'Updating…'; return; }
     if (L.newBuild && !off) { L.bar.classList.add('new'); L.btn.disabled = false; L.btn.textContent = 'Reload'; L.text.textContent = 'A new version of the Hub is ready'; return; }
     L.text.textContent = off ? 'Reconnecting…' : busy ? 'Updating…' : mins < 1 ? 'Updated just now' : 'Updated ' + mins + ' min ago';
   }
@@ -6984,13 +7196,16 @@ var HUB_VERSION = {
     run('hubCheck', function(r){
       var force = L.force, first = L.first;
       L.checking = false; L.force = false; L.first = false; L.fails = 0; L.checked = Date.now();
+      var home = false;
       areas().forEach(function(a){
         var stamp = r[a.id] || '', fresh = !!stamp && r.now - Number(stamp) < SETTLE;
         // A change can take a few seconds to reach the sheet, so recent changes are read twice
         var need = force || (first ? fresh : stamp !== L.seen[a.id] || L.again[a.id]);
         L.seen[a.id] = stamp; L.again[a.id] = fresh;
-        if (need) fetchArea(a);
+        if (!need) return;
+        if (lazyReady(a.id)) fetchArea(a); else home = true;    // not opened yet: Home's summary is enough
       });
+      if (home && !force) hpLoad();
       if (force) everything();
       checkBuild(force);
       buildPack(r);
@@ -7005,6 +7220,8 @@ var HUB_VERSION = {
   function everything(){
     L.quiet = true;
     try {
+      if (S.copyAt) fetchStart();
+      hpLoad();
       if (typeof TODAY !== 'undefined' && TODAY.refresh) TODAY.refresh();
       if (typeof J !== 'undefined' && J.data && typeof jobsLoad === 'function') jobsLoad();
       if (typeof PR !== 'undefined' && (PR.data || PR.error) && typeof projLoad === 'function') projLoad();
@@ -7013,8 +7230,6 @@ var HUB_VERSION = {
       if (typeof P !== 'undefined' && P.loaded && typeof pipeFetch === 'function') pipeFetch();
       if (typeof E !== 'undefined' && (E.data || E.error) && typeof emailLoad === 'function') emailLoad();
       if (typeof EQ !== 'undefined' && (EQ.data || EQ.error) && typeof eqLoad === 'function') eqLoad();
-      if (typeof CAL !== 'undefined' && CAL.soon && typeof calSoonLoad === 'function') calSoonLoad();
-      if (typeof HP !== 'undefined' && HP.extras) { HP.extras = null; if (typeof hpFetchExtras === 'function') hpFetchExtras(); }
     } catch (e) { if (window.console) console.log(e); }
     L.quiet = false;
   }
@@ -7049,7 +7264,7 @@ var HUB_VERSION = {
     L.built = Date.now();
     run('hsBuildQueued', function(){
       var a = areas().filter(function(x){ return x.id === 'hs'; })[0];
-      if (a) fetchArea(a);
+      if (a && lazyReady('hs')) fetchArea(a);
     }, function(){});
   }
 
